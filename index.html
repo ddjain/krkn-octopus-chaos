@@ -387,7 +387,7 @@ body:has(.machine.expanded) { overflow: hidden }
 @media (prefers-reduced-motion: reduce) { .splash-mascot { animation: none } }
 #ocean.ranked { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%) }
 #intro, #setup, #over, #public-board { overflow: auto; align-items: safe center }
-#intro #start.utility { margin-top: 8px }
+#ranked-start { margin-top: 8px }
 #intro .utility + .utility, #over .utility + .utility { margin-top: 8px }
 #setup-form { display: grid; width: 100%; gap: 8px; text-align: left; margin-top: 12px }
 #setup-form label { display: grid; gap: 4px; color: #bed6d7; font-size: 13px }
@@ -448,8 +448,8 @@ body:has(.machine.expanded) { overflow: hidden }
           <canvas class="splash-mascot" width="64" height="54" data-sprite="krkn" aria-hidden="true"></canvas>
           <h1><span class="sr-only">Krkn</span><canvas class="wordmark" id="wordmark" width="126" height="32" aria-hidden="true"></canvas><span class="subtitle">Octopus Chaos</span></h1>
           <p class="tagline">Snack your way through the deep.</p>
-          <button class="primary" id="ranked-start" type="button" hidden><canvas width="12" height="12" data-icon="play" aria-hidden="true"></canvas>Play ranked</button>
           <button class="primary" id="start" type="button"><canvas width="12" height="12" data-icon="play" aria-hidden="true"></canvas>Start dive</button>
+          <button class="utility" id="ranked-start" type="button" hidden><canvas width="12" height="12" data-icon="play" aria-hidden="true"></canvas>Play ranked</button>
           <button class="utility" id="intro-board" type="button" hidden>Leaderboard</button>
           <p class="shortcut keyboard-only">Press Enter to start</p>
           <p class="shortcut touch-only">Drag anywhere in the water to swim</p>
@@ -1152,6 +1152,12 @@ const storage = {
   }
 };
 let best = Math.max(0, parseInt(storage.read("best"), 10) || 0);
+function saveLocalBest(points) {
+  if (points <= best) return;
+  best = points;
+  storage.write("best", best);
+}
+
 let soundOn = storage.read("sound") !== "off";
 let audio;
 const soundButton = byId("sound");
@@ -1363,21 +1369,32 @@ function finish() {
   sound([[340,.02,.15],[250,.14,.18],[150,.26,.32]]);
 }
 byId("start").addEventListener("click", () => go());
-byId("restart").addEventListener("click", () => rankedRun ? showSetup() : go());
+byId("restart").addEventListener("click", () => rankedAvailable && rankedRun?.result ? showSetup() : go());
 byId("pause").addEventListener("click", togglePause);
 byId("resume").addEventListener("click", togglePause);
 
 const setupForm = byId("setup-form");
-const rankedAvailable = location.protocol === "http:" || location.protocol === "https:";
-if (rankedAvailable) {
-  byId("ranked-start").hidden = false;
-  byId("intro-board").hidden = false;
-  byId("over-board").hidden = false;
-  byId("start").className = "utility";
-  byId("start").lastChild.textContent = "Practice dive";
+const ENABLE_RANKED_PLAY = true;
+let rankedAvailable = false;
+
+function setRankedAvailable(available) {
+  rankedAvailable = available;
+  for (const id of ["ranked-start", "intro-board", "over-board"]) {
+    byId(id).hidden = !available;
+  }
+}
+
+async function checkRankedAvailability() {
+  try {
+    const health = await rankedRequest("/health", undefined, 2000);
+    setRankedAvailable(health?.ok === true);
+  } catch {
+    setRankedAvailable(false);
+  }
 }
 
 function showSetup() {
+  if (!rankedAvailable) return;
   byId("setup-error").textContent = "";
   changeMode("setup");
 }
@@ -1389,7 +1406,7 @@ byId("setup-back").addEventListener("click", () => {
   resize();
   refreshHud();
   changeMode("intro");
-  byId("ranked-start").focus();
+  byId(rankedAvailable ? "ranked-start" : "start").focus();
 });
 
 async function rankedRequest(path, body, timeout = 3500) {
@@ -1412,11 +1429,15 @@ async function rankedRequest(path, body, timeout = 3500) {
   }
 }
 
+function isRankedOutage(error) {
+  return !error.status || error.status === 408 || error.status >= 500;
+}
+
 async function startRanked(body) {
   try {
     return await rankedRequest("/runs", body, 8000);
   } catch (error) {
-    if (error.status && error.status < 500 && error.status !== 408) throw error;
+    if (!isRankedOutage(error)) throw error;
     await new Promise(resolve => setTimeout(resolve, 400));
     return rankedRequest("/runs", body, 8000);
   }
@@ -1441,15 +1462,21 @@ setupForm.addEventListener("submit", async event => {
     notice.textContent = "";
     go({...run, pending: [], tick: 0});
   } catch (error) {
-    notice.textContent = error.status && error.status < 500 ? error.message : "Couldn’t start a ranked dive. Try again or play practice.";
+    if (isRankedOutage(error)) {
+      setRankedAvailable(false);
+      notice.textContent = "Ranked play is unavailable. Go back to start a local dive.";
+    } else {
+      notice.textContent = error.message;
+    }
   } finally {
     submit.disabled = back.disabled = false;
   }
 });
 
-function failRanked(run, message) {
+function failRanked(run, message, error) {
   run.failure = message;
   run.pending.length = 0;
+  if (error && isRankedOutage(error)) setRankedAvailable(false);
 }
 
 function acceptRanked(run, result) {
@@ -1482,7 +1509,7 @@ async function sendRanked(run, flush = false) {
         }
         acceptRanked(run, result);
       } catch (error) {
-        failRanked(run, error.status && error.status < 500 ? error.message : "The ranked connection was lost.");
+        failRanked(run, isRankedOutage(error) ? "The ranked connection was lost." : error.message, error);
       }
     }
   })();
@@ -1494,8 +1521,8 @@ async function changeRankedPause(run, action) {
   try {
     const result = await rankedRequest("/runs/" + run.id + "/" + action, {});
     acceptRanked(run, result);
-  } catch {
-    failRanked(run, "Couldn’t sync this pause with the server.");
+  } catch (error) {
+    failRanked(run, "Couldn’t sync this pause with the server.", error);
   }
 }
 
@@ -1573,21 +1600,29 @@ byId("board-next").addEventListener("click", () => loadBoardPage(boardView?.page
 
 async function finishRanked(run) {
   byId("restart").disabled = byId("edit-player").disabled = true;
-  await sendRanked(run, true);
-  const notice = byId("ranked-status");
-  if (run.result) byId("final-score").textContent = run.result.score.toLocaleString();
-  const resultText = run.result?.status === "verified" ? "Score verified." :
-    run.result?.status === "held" ? "Score held for review." :
-      (run.failure || "The server couldn’t verify this dive.") + " Unranked.";
   try {
-    const {entries, personal} = await rankedRequest("/leaderboard?run=" + run.id);
-    const verifiedBest = run.result?.status === "verified" ? Math.max(run.best, run.result.score) : run.best;
-    byId("final-best").textContent = (personal?.score ?? verifiedBest).toLocaleString();
-    notice.textContent = resultText + (personal ? " Your rank is #" + personal.rank + "." : "");
-    renderLeaderboard(byId("leaders"), entries);
-    byId("leaderboard").hidden = false;
-  } catch {
-    notice.textContent = resultText + " Leaderboard unavailable.";
+    if (!run.failure) await sendRanked(run, true);
+    const notice = byId("ranked-status");
+    if (!run.result) {
+      saveLocalBest(score);
+      byId("final-best").textContent = best.toLocaleString();
+      byId("edit-player").hidden = true;
+      notice.textContent = (run.failure || "The server couldn’t verify this dive.") + " Unranked.";
+      return;
+    }
+    byId("final-score").textContent = run.result.score.toLocaleString();
+    const resultText = run.result.status === "verified" ? "Score verified." : "Score held for review.";
+    const verifiedBest = run.result.status === "verified" ? Math.max(run.best, run.result.score) : run.best;
+    byId("final-best").textContent = verifiedBest.toLocaleString();
+    try {
+      const {entries, personal} = await rankedRequest("/leaderboard?run=" + run.id);
+      byId("final-best").textContent = (personal?.score ?? verifiedBest).toLocaleString();
+      notice.textContent = resultText + (personal ? " Your rank is #" + personal.rank + "." : "");
+      renderLeaderboard(byId("leaders"), entries);
+      byId("leaderboard").hidden = false;
+    } catch {
+      notice.textContent = resultText + " Leaderboard unavailable.";
+    }
   } finally {
     byId("restart").disabled = byId("edit-player").disabled = false;
     if (mode === "over" && (document.activeElement === document.body || document.activeElement === byId("ocean"))) {
@@ -1629,8 +1664,8 @@ window.addEventListener("keydown", event => {
   if (key === "enter" && !event.repeat && !event.target.closest?.("button, input") && !byId("restart").disabled) {
     if (mode === "intro" || mode === "over") {
       event.preventDefault();
-      if ((mode === "intro" && rankedAvailable) || (mode === "over" && rankedRun)) showSetup();
-      else go();
+      if (mode === "intro") go();
+      else byId("restart").click();
     } else if (mode === "paused") {
       event.preventDefault();
       togglePause();
@@ -1688,10 +1723,7 @@ function collect(item, points, startsFrenzy) {
     sound([[560,0,.12],[840,.065,.14],[1160,.13,.24]]);
     return;
   }
-  if (!rankedRun && simulation.score > best) {
-    best = simulation.score;
-    storage.write("best", best);
-  }
+  if (!rankedRun) saveLocalBest(simulation.score);
   burst(item.x, item.y, color, "+" + points);
   if (startsFrenzy) {
     announce.textContent = "Feeding frenzy. Double points while the streak lasts.";
@@ -1863,6 +1895,9 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
+if (ENABLE_RANKED_PLAY && (location.protocol === "http:" || location.protocol === "https:")) {
+  void checkRankedAvailability();
+}
 </script>
 </body>
 </html>
