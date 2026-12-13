@@ -5,6 +5,22 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#071922">
 <title>Krkn — Octopus Chaos</title>
+<meta name="description" content="Dive into a pixel-art ocean as Krkn, a hungry little octopus. Snack on fish, dodge predators, and beat your best score.">
+<link rel="canonical" href="https://ddjain.github.io/krkn-octopus-chaos/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Krkn — Octopus Chaos">
+<meta property="og:description" content="Dive into a pixel-art ocean. Snack on fish, dodge predators, and beat your best score.">
+<meta property="og:url" content="https://ddjain.github.io/krkn-octopus-chaos/">
+<meta property="og:image" content="https://ddjain.github.io/krkn-octopus-chaos/social-preview.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Krkn, a pink pixel-art octopus, swimming with colorful fish in a teal ocean.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Krkn — Octopus Chaos">
+<meta name="twitter:description" content="Dive into a pixel-art ocean. Snack on fish, dodge predators, and beat your best score.">
+<meta name="twitter:image" content="https://ddjain.github.io/krkn-octopus-chaos/social-preview.png">
+<meta name="twitter:image:alt" content="Krkn, a pink pixel-art octopus, swimming with colorful fish in a teal ocean.">
 <style>
 :root {
   color-scheme: dark;
@@ -394,7 +410,7 @@ body:has(.machine.expanded) { overflow: hidden }
 #setup-form input { width: 100%; color: #f0fafa; background: #102b38; border: 1px solid #65b5bb; padding: 7px; font: inherit }
 #setup-form p { margin: 0; font-size: 12px }
 #setup-form .primary { margin-top: 4px; justify-self: center }
-#setup-back, #edit-player, #over-board, #board-back { margin-top: 8px }
+#setup-back, #edit-player, #over-board, #board-back, #share-score { margin-top: 8px }
 .leaderboard { width: 100%; max-height: 132px; overflow: auto; margin-top: 8px; text-align: left }
 #public-board .leaderboard { max-height: 230px }
 #board-pages { display: flex; align-items: center; justify-content: center; gap: 8px; margin-top: 8px }
@@ -405,6 +421,34 @@ body:has(.machine.expanded) { overflow: hidden }
 .leaderboard li { display: flex; justify-content: space-between; gap: 8px; font: 13px/1.5 var(--mono) }
 .leaderboard li span:first-child { overflow-wrap: anywhere }
 #ranked-status:empty, #setup-error:empty, #board-status:empty { display: none }
+#score-share {
+  width: min(540px, calc(100% - 24px));
+  max-height: calc(100% - 24px);
+  padding: 16px;
+  color: var(--white);
+  justify-items: stretch;
+  gap: 10px;
+  overflow: auto;
+}
+#score-share:not([open]), #share-feedback:empty { display: none }
+#score-share::backdrop { background: #020f17cf }
+.share-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px }
+.share-heading h2 { font-size: clamp(20px, 5vw, 28px) }
+#score-art canvas { display: block; width: 100%; height: auto; border: 1px solid var(--line) }
+#share-caption {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 66px;
+  padding: 8px;
+  color: var(--white);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  font: 14px/1.4 system-ui, sans-serif;
+  resize: vertical;
+}
+.share-actions { display: flex; gap: 8px; flex-wrap: wrap }
+.share-actions .utility { text-decoration: none; min-height: 38px }
+#score-share p { margin: 0; font-size: 13px }
 </style>
 </head>
 <body>
@@ -503,10 +547,28 @@ body:has(.machine.expanded) { overflow: hidden }
             <ol id="leaders"></ol>
           </section>
           <button class="primary" id="restart" type="button"><canvas width="12" height="12" data-icon="replay" aria-hidden="true"></canvas>Dive again</button>
+          <button class="utility" id="share-score" type="button">Share score</button>
           <button class="utility" id="edit-player" type="button" hidden>Practice</button>
           <button class="utility" id="over-board" type="button" hidden>Leaderboard</button>
         </div>
       </div>
+      <dialog class="message" id="score-share" aria-labelledby="share-title">
+        <div class="share-heading">
+          <h2 id="share-title">Share your score</h2>
+          <form method="dialog"><button class="utility" type="submit" autofocus>Close</button></form>
+        </div>
+        <div id="score-art"></div>
+        <textarea id="share-caption" aria-label="Post caption" rows="2" readonly></textarea>
+        <div class="share-actions">
+          <a class="utility" id="share-x" target="_blank" rel="noopener noreferrer">Post on X</a>
+          <a class="utility" id="share-linkedin" target="_blank" rel="noopener noreferrer">Share on LinkedIn</a>
+          <button class="utility" id="copy-caption" type="button">Copy caption</button>
+          <a class="utility" id="download-score" download="krkn-score.png" hidden>Download score card</a>
+          <button class="utility" id="share-native" type="button" hidden>Share image…</button>
+        </div>
+        <p>To include your score card in a post, download it and attach it as a photo.</p>
+        <p id="share-feedback" role="status"></p>
+      </dialog>
       <div class="sr-only" id="announce" role="status"></div>
     </div>
   </section>
@@ -1365,6 +1427,11 @@ function finish() {
   byId("ranked-status").textContent = rankedRun ? "Verifying your dive…" : "";
   byId("leaderboard").hidden = true;
   byId("edit-player").hidden = !rankedRun;
+  byId("share-score").disabled = Boolean(rankedRun);
+  renderSea(seaTime);
+  drawDive();
+  finalDiveFrame = bitmap(ocean.width, ocean.height, ctx => ctx.drawImage(ocean, 0, 0));
+  finalDivePosition = {x: player.x, y: player.y};
   if (rankedRun) void finishRanked(rankedRun);
   sound([[340,.02,.15],[250,.14,.18],[150,.26,.32]]);
 }
@@ -1624,12 +1691,123 @@ async function finishRanked(run) {
       notice.textContent = resultText + " Leaderboard unavailable.";
     }
   } finally {
-    byId("restart").disabled = byId("edit-player").disabled = false;
+    byId("restart").disabled = byId("edit-player").disabled = byId("share-score").disabled = false;
     if (mode === "over" && (document.activeElement === document.body || document.activeElement === byId("ocean"))) {
       byId("restart").focus({preventScroll: true});
     }
   }
 }
+
+const shareDialog = byId("score-share");
+const shareCaption = byId("share-caption");
+const shareFeedback = byId("share-feedback");
+const downloadScore = byId("download-score");
+const nativeShare = byId("share-native");
+const shareUrl = document.querySelector('link[rel="canonical"]').href;
+let finalDiveFrame;
+let finalDivePosition;
+let scoreCardFile;
+
+function drawShareCard(frame, position, points) {
+  return bitmap(1200, 630, ctx => {
+    const background = ctx.createLinearGradient(0, 0, 1200, 630);
+    background.addColorStop(0, "#0b2937");
+    background.addColorStop(1, "#071922");
+    ctx.fillStyle = background;
+    ctx.fillRect(0, 0, 1200, 630);
+    rect(ctx, "#38777c", 0, 0, 1200, 7);
+    rect(ctx, "#ffdc75", 64, 69, 56, 5);
+
+    const viewWidth = 620;
+    const viewHeight = 530;
+    const scale = Math.min(frame.width / viewWidth, frame.height / viewHeight);
+    const sourceWidth = viewWidth * scale;
+    const sourceHeight = viewHeight * scale;
+    const sourceX = clamp(position.x - sourceWidth / 2, 0, frame.width - sourceWidth);
+    const sourceY = clamp(position.y - sourceHeight / 2, 0, frame.height - sourceHeight);
+    rect(ctx, "#04131f", 536, 58, viewWidth + 8, viewHeight + 8);
+    rect(ctx, "#8cf3dc", 526, 46, viewWidth + 8, viewHeight + 8);
+    ctx.drawImage(frame, sourceX, sourceY, sourceWidth, sourceHeight, 530, 50, viewWidth, viewHeight);
+
+    ctx.drawImage(byId("wordmark"), 62, 120, 378, 96);
+    ctx.fillStyle = "#e6f6ee";
+    ctx.font = "bold 42px Courier New, monospace";
+    ctx.fillText("OCTOPUS CHAOS", 64, 260);
+    if (points === undefined) {
+      ctx.fillStyle = "#b2cecf";
+      ctx.font = "30px system-ui, sans-serif";
+      ctx.fillText("Snack on fish, dodge predators", 64, 355, 423);
+      ctx.fillText("and beat your best score.", 64, 397, 423);
+    } else {
+      ctx.fillStyle = "#8cf3dc";
+      ctx.font = "bold 25px Courier New, monospace";
+      ctx.fillText("FINAL SCORE", 64, 348);
+      ctx.fillStyle = "#ffdc75";
+      ctx.font = "bold 96px Courier New, monospace";
+      ctx.fillText(points, 59, 443, 423);
+    }
+    ctx.fillStyle = "#8cf3dc";
+    ctx.font = "bold 19px Courier New, monospace";
+    ctx.fillText(shareUrl.replace("https://", ""), 64, 563, 423);
+  });
+}
+
+byId("share-score").addEventListener("click", () => {
+  const points = byId("final-score").textContent;
+  const caption = "I scored " + points + " in Krkn — Octopus Chaos! Play here: " + shareUrl;
+  shareCaption.value = caption;
+  shareFeedback.textContent = "";
+  const xPost = new URL("https://x.com/intent/tweet");
+  xPost.searchParams.set("text", caption);
+  byId("share-x").href = xPost.href;
+  const linkedInPost = new URL("https://www.linkedin.com/sharing/share-offsite/");
+  linkedInPost.searchParams.set("url", shareUrl);
+  byId("share-linkedin").href = linkedInPost.href;
+
+  const card = drawShareCard(finalDiveFrame, finalDivePosition, points);
+  card.setAttribute("role", "img");
+  card.setAttribute("aria-label", "Krkn — Octopus Chaos gameplay with a final score of " + points);
+  const art = byId("score-art");
+  art.replaceChildren(card);
+  shareDialog.showModal();
+  card.toBlob(blob => {
+    if (!shareDialog.open || art.firstChild !== card) return;
+    if (!blob) {
+      shareFeedback.textContent = "Couldn’t create the score image. You can still copy the caption.";
+      return;
+    }
+    scoreCardFile = new File([blob], "krkn-score.png", {type: "image/png"});
+    downloadScore.href = URL.createObjectURL(scoreCardFile);
+    downloadScore.hidden = false;
+    nativeShare.hidden = !(navigator.share && navigator.canShare?.({files: [scoreCardFile]}));
+  }, "image/png");
+});
+
+shareDialog.addEventListener("close", () => {
+  if (downloadScore.hasAttribute("href")) URL.revokeObjectURL(downloadScore.href);
+  downloadScore.removeAttribute("href");
+  downloadScore.hidden = nativeShare.hidden = true;
+  scoreCardFile = null;
+});
+
+byId("copy-caption").addEventListener("click", async () => {
+  try {
+    await navigator.clipboard.writeText(shareCaption.value);
+    shareFeedback.textContent = "Caption copied.";
+  } catch {
+    shareCaption.focus();
+    shareCaption.select();
+    shareFeedback.textContent = "Caption selected. Copy it using your device’s copy command.";
+  }
+});
+
+nativeShare.addEventListener("click", async () => {
+  try {
+    await navigator.share({text: shareCaption.value, files: [scoreCardFile]});
+  } catch (error) {
+    if (error.name !== "AbortError") shareFeedback.textContent = "Download the score card to share it from your device.";
+  }
+});
 
 function updateFullscreen() {
   const active = document.fullscreenElement === machine || machine.classList.contains("expanded");
@@ -1650,6 +1828,7 @@ byId("exit-wide").addEventListener("click", async () => {
 document.addEventListener("fullscreenchange", updateFullscreen);
 
 window.addEventListener("keydown", event => {
+  if (shareDialog.open) return;
   const key = event.key.toLowerCase();
   if (key === "escape") {
     if (mode === "public-board") {
