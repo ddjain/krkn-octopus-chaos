@@ -1,0 +1,36 @@
+Transport: agents-live
+Command:
+python3 -I -c 'import hashlib, pathlib
+from html.parser import HTMLParser
+class Document(HTMLParser):
+    def handle_starttag(self, tag, attrs): self.tags.add(tag)
+data = pathlib.Path("/workspace/outputs/index.html").read_bytes()
+doc = Document()
+doc.tags = set()
+doc.feed(data.decode("utf-8"))
+doc.close()
+assert {"title", "body"}.issubset(doc.tags), "missing title or body"
+print(hashlib.sha256(data).hexdigest())'
+Exit code: 0
+Output:
+d5ab887e9b90b81d36687c8bf1731c6fda437be3ae5b6ef4c53f03f916d576bb
+
+Ranked play verification
+- Both inline scripts and the Node.js server passed syntax checks. The shared
+  simulation produced identical state in two isolated contexts.
+- The Docker Compose stack built and started with an empty PostgreSQL volume.
+- API smoke checks passed for server-calculated scoring, duplicate retries,
+  guest isolation, rejected score fields, rejected input timing and ranges,
+  pause and resume, and private admin-only contact email.
+- Score and contact records survived a container restart. A leaderboard reset
+  removed those records and invalidated an active dive. Repeating the reset
+  with the old generation returned HTTP 409.
+- Chrome passed offline practice and pause/resume. Mobile Chrome passed the
+  guest form with no email, ranked pause/resume, a complete verified dive, and
+  the game-over leaderboard.
+- A fresh mobile Chrome session opened the public leaderboard from the title
+  screen without receiving a guest cookie. One tap started ranked play when
+  the first request received a simulated temporary HTTP 503.
+- API and mobile Chrome checks covered two pages of scores in descending
+  order, case-insensitive email deduplication across guests, pre-existing
+  scores without email, private admin contacts, and required ranked email.

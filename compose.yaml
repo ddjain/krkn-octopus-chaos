@@ -1,0 +1,37 @@
+services:
+  app:
+    build: .
+    init: true
+    environment:
+      BIND_ADDRESS: 0.0.0.0
+      PORT: 8080
+      PGHOST: db
+      PGUSER: krkn
+      PGDATABASE: krkn
+      PGPASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      ADMIN_USERNAME: ${ADMIN_USERNAME:?Set ADMIN_USERNAME in .env}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:?Set ADMIN_PASSWORD in .env}
+      TRUST_PROXY: ${TRUST_PROXY:-}
+      APP_ORIGIN: ${APP_ORIGIN:-}
+    ports:
+      - "127.0.0.1:${KRKN_PORT:-8080}:8080"
+    depends_on:
+      db:
+        condition: service_healthy
+
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: krkn
+      POSTGRES_DB: krkn
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+    volumes:
+      - krkn-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U krkn -d krkn"]
+      interval: 2s
+      timeout: 5s
+      retries: 15
+
+volumes:
+  krkn-data:

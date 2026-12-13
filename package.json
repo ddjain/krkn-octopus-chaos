@@ -1,0 +1,11 @@
+{
+  "dependencies": {
+    "express": "^5.3.0",
+    "pg": "^8.23.1"
+  },
+  "name": "krkn-octopus-chaos",
+  "private": true,
+  "scripts": {
+    "start": "node server.cjs"
+  }
+}
