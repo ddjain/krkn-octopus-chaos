@@ -166,6 +166,27 @@ canvas { image-rendering: pixelated }
   white-space: nowrap;
 }
 .dive-status canvas { width: 16px; height: 16px }
+#encounter-status {
+  color: #ffedaf;
+  border-color: #f5cb756e;
+}
+#encounter-status[data-threat="shark"] {
+  color: #ffb4bd;
+  border-color: #f58a9b99;
+}
+#encounter-warning {
+  position: absolute;
+  z-index: 2;
+  inset-inline: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  pointer-events: none;
+  text-align: center;
+  color: #ffe9ebdd;
+  font: bold clamp(16px, 3vw, 24px)/1.15 var(--mono);
+  text-shadow: 0 1px 3px #092333, 0 0 6px #092333a6;
+}
+#encounter-warning[data-threat="jelly"] { color: #ecdbffdd }
 #combo {
   min-width: 78px;
   color: var(--gold);
@@ -204,6 +225,7 @@ canvas { image-rendering: pixelated }
 .life-readout { min-width: 96px }
 .hearts { display: flex; align-items: center; gap: 3px; margin-top: 5px; height: 20px }
 .hearts canvas { width: 20px; height: 18px }
+#heart-count { color: var(--gold); font: bold 14px/1 var(--mono); font-variant-numeric: tabular-nums }
 #pause {
   height: auto;
   width: 41px;
@@ -527,16 +549,19 @@ body:has(.machine.expanded) { overflow: hidden }
         <div class="hud-right">
           <div class="life-readout"><small>Lives</small><div class="hearts" id="hearts" role="img" aria-label="3 lives">
             <canvas width="11" height="10" aria-hidden="true"></canvas><canvas width="11" height="10" aria-hidden="true"></canvas><canvas width="11" height="10" aria-hidden="true"></canvas>
+            <canvas width="11" height="10" aria-hidden="true" hidden></canvas><span id="heart-count" aria-hidden="true" hidden></span>
           </div></div>
           <button class="utility" id="pause" type="button" aria-label="Pause game" title="Pause (Esc)" hidden><canvas width="12" height="12" data-icon="pause" aria-hidden="true"></canvas></button>
           <button class="utility" id="exit-wide" type="button" aria-label="Exit fullscreen" title="Exit fullscreen" hidden><canvas width="12" height="12" data-icon="shrink" aria-hidden="true"></canvas></button>
         </div>
       </div>
       <div class="dive-status" id="dive-status" hidden>
+        <span id="encounter-status" hidden></span>
         <span id="ink-status" hidden><canvas width="20" height="20" data-sprite="ink" aria-hidden="true"></canvas><b></b></span>
         <span id="turbo-status" hidden><canvas width="20" height="20" data-sprite="turbo" aria-hidden="true"></canvas><b></b></span>
         <span id="frost-status" hidden><canvas width="20" height="20" data-sprite="frost" aria-hidden="true"></canvas><b></b></span>
       </div>
+      <div id="encounter-warning" aria-hidden="true" hidden></div>
       <div id="replay-bar" hidden><span>Last moments</span><button class="utility" id="exit-replay" type="button">Back to results</button></div>
       <div class="overlay" id="intro">
         <div class="splash">
@@ -644,14 +669,14 @@ body:has(.machine.expanded) { overflow: hidden }
     </section>
     <section class="guide">
       <span class="guide-icon"><canvas width="34" height="18" data-sprite="predator" aria-hidden="true"></canvas></span>
-      <div><h2>Dodge</h2><p>Big fish take a life. They swim faster and appear more often the longer you survive.</p></div>
+      <div><h2>Dodge</h2><p>Big fish cost a life. Clear the jellyfish’s ring and back away when a pufferfish puffs its cheeks. Escape the shark’s three-second chase for bonus points.</p></div>
     </section>
     <section class="guide power-guide">
       <span class="guide-icon"><canvas width="12" height="12" data-icon="spark" aria-hidden="true"></canvas></span>
       <div><h2>Power-ups</h2><p class="menu-items">
         <span><canvas width="18" height="18" data-sprite="ink" aria-hidden="true"></canvas>Ink Bubble · pass through big fish for 10s</span>
         <span><canvas width="18" height="18" data-sprite="turbo" aria-hidden="true"></canvas>Turbo Shrimp · swim 50% faster for 6s</span>
-        <span><canvas width="18" height="18" data-sprite="heart" aria-hidden="true"></canvas>Love Heart · restore one life</span>
+        <span><canvas width="18" height="18" data-sprite="heart" aria-hidden="true"></canvas>Golden Heart · +1 life</span>
         <span><canvas width="18" height="18" data-sprite="frost" aria-hidden="true"></canvas>Frost Pearl · slow big fish by 50% for 6s</span>
       </p><p>Grab your next snack within four seconds to keep the combo. Earn ×2 at five snacks and ×3 at eight.</p></div>
     </section>
@@ -667,9 +692,22 @@ globalThis.KrknDive = (() => {
   const maxTicks = tickRate * 60 * 15;
   const inputScale = 100;
   const batchSize = 15;
-  const version = 3;
+  const version = 8;
   const tau = Math.PI * 2;
-  const maxLives = 3;
+  const startingLives = 3;
+  const sharkBonus = 150;
+  const sharkWarningTicks = 1.5 * tickRate;
+  const sharkChaseTicks = 3 * tickRate;
+  const jellyRadius = 35;
+  const jellySecondWarningTick = 3 * tickRate;
+  const jellySecondPulseTick = jellySecondWarningTick + .8 * tickRate;
+  const jellySecondPulseEndTick = jellySecondPulseTick + .75 * tickRate;
+  const pufferRadius = 26;
+  const pufferPhases = {
+    warning: {duration: .85, next: "active"},
+    active: {duration: 1.05, next: "cooldown"},
+    cooldown: {duration: 1.15, next: "drift"}
+  };
   const comboWindow = 4 * tickRate;
   const powerDurations = Object.freeze({ink: 10 * tickRate, turbo: 6 * tickRate, frost: 6 * tickRate});
   const timedPowers = Object.keys(powerDurations);
@@ -689,14 +727,15 @@ globalThis.KrknDive = (() => {
     return state.seed / 4294967296;
   }
 
-  function addFood(state, kind, x, y) {
-    state.food.push({kind, x, y, base: y, phase: random(state) * tau, rate: 28 + random(state) * 16});
+  function addFood(state, kind, x, y, driftScale = 1) {
+    state.food.push({kind, x, y, base: y, phase: random(state) * tau, rate: (28 + random(state) * 16) * driftScale});
   }
 
   function create(seed, playWidth = width) {
     const state = {
-      seed, width: playWidth, tick: 0, score: 0, lives: maxLives, over: false, ranked: false,
+      seed, width: playWidth, tick: 0, score: 0, lives: startingLives, over: false, ranked: false,
       foodClock: .85, enemyClock: 4.2, food: [], predators: [],
+      encounter: null, encounterTick: 11 * tickRate, encounterCount: 0, lastCreature: null, lastEvent: null,
       powerTick: 7 * tickRate, powerIndex: seed % timedPowers.length,
       powerUntil: {ink: 0, turbo: 0, frost: 0}, predatorTime: 0,
       combo: 0, comboUntil: 0, bestCombo: 0, collected: 0, pearls: 0, powerUps: 0,
@@ -705,12 +744,14 @@ globalThis.KrknDive = (() => {
     addFood(state, "fish", playWidth * .60, height * .46);
     addFood(state, "kelp", playWidth * .82, height * .68);
     addFood(state, "fish", playWidth * .90, height * .31);
+    state.encounterTick += Math.floor(random(state) * 3 * tickRate);
     return state;
   }
 
   function spawnPower(state) {
-    const canHeal = state.lives < maxLives && !state.food.some(item => item.kind === "heart");
-    const kind = canHeal && random(state) < .35 ? "heart" : timedPowers[state.powerIndex++ % timedPowers.length];
+    const canSpawnHeart = !state.food.some(item => item.kind === "heart");
+    const heartChance = state.lives < startingLives ? .35 : .10;
+    const kind = canSpawnHeart && random(state) < heartChance ? "heart" : timedPowers[state.powerIndex++ % timedPowers.length];
     addFood(state, kind, state.width + 15, 65 + random(state) * (height - 109));
     state.powerTick = state.tick + (8 + Math.floor(random(state) * 4)) * tickRate;
   }
@@ -725,7 +766,139 @@ globalThis.KrknDive = (() => {
     return {points, multiplier, tierUp: multiplier > previous};
   }
 
-  function step(state, input, onCollect, onHit) {
+  function damage(state, sourceX, sourceY, onHit) {
+    const player = state.player;
+    if (player.shield > 0) return false;
+    state.lives--;
+    state.combo = state.comboUntil = 0;
+    player.shield = 1.65;
+    const away = Math.atan2(player.y - sourceY, player.x - sourceX || 1);
+    player.knockX = Math.cos(away) * 220;
+    player.knockY = Math.sin(away) * 220;
+    onHit?.();
+    return true;
+  }
+
+  function startEncounter(state, onEncounter) {
+    const event = state.encounterCount++ % 2 === 1;
+    const [first, second] = event ? ["frenzy", "shark"] : ["jelly", "puffer"];
+    const last = event ? state.lastEvent : state.lastCreature;
+    const kind = last === null ? (random(state) < .5 ? first : second) : last === first ? second : first;
+    const encounter = {kind, since: state.tick};
+    if (event) state.lastEvent = kind;
+    else state.lastCreature = kind;
+    if (kind === "shark") {
+      const direction = state.player.x < state.width / 2 ? -1 : 1;
+      Object.assign(encounter, {
+        x: direction < 0 ? state.width + 40 : -40, y: state.player.y,
+        direction, angle: direction < 0 ? Math.PI : 0, phase: "warning", bitten: false
+      });
+    } else if (!event) {
+      const direction = random(state) < .5 ? -1 : 1;
+      const y = 92 + random(state) * 135;
+      Object.assign(encounter, {
+        x: direction === -1 ? state.width + 24 : -24, y, base: y,
+        direction, phase: "drift", phaseTick: state.tick, wave: random(state) * tau
+      });
+      if (kind === "jelly" && state.tick >= 60 * tickRate) encounter.doublePulse = random(state) < 1 / 3;
+    }
+    state.encounter = encounter;
+    onEncounter?.(kind, encounter);
+  }
+
+  function advanceEncounter(state, pressure, onHit, onEncounter) {
+    const encounter = state.encounter;
+    const player = state.player;
+    const ticks = state.tick - encounter.since;
+    const age = ticks * tickSeconds;
+    const frosted = powerRemaining(state, "frost");
+    const inked = powerRemaining(state, "ink");
+    let done = false;
+    if (encounter.kind === "frenzy") {
+      if (ticks === 0) {
+        for (let i = 0; i < 4; i++) {
+          addFood(state, i === 3 ? "pearl" : "fish", state.width * (.28 + i * .2), 75 + random(state) * 168);
+        }
+      } else if (ticks < 7 * tickRate && ticks % 24 === 0) {
+        addFood(state, random(state) < .28 ? "kelp" : "fish", state.width + 15, 70 + random(state) * 170);
+      }
+      done = age >= 7;
+    } else if (encounter.kind === "shark") {
+      if (ticks < sharkWarningTicks) return;
+      if (ticks >= sharkWarningTicks + sharkChaseTicks || encounter.bitten) {
+        if (encounter.phase !== "retreat") {
+          encounter.phase = "retreat";
+          encounter.direction = Math.cos(encounter.angle) < 0 ? -1 : 1;
+          if (!encounter.bitten) state.score += sharkBonus;
+          onEncounter?.(encounter.bitten ? "retreat" : "escaped", encounter);
+        }
+        encounter.x += encounter.direction * tickSeconds * Math.max(155, state.width * .62);
+        done = encounter.x < -55 || encounter.x > state.width + 55;
+      } else {
+        encounter.phase = "chase";
+        const dt = tickSeconds * (frosted ? .5 : 1);
+        const desired = Math.atan2(player.y - encounter.y, player.x - encounter.x);
+        const turn = Math.atan2(Math.sin(desired - encounter.angle), Math.cos(desired - encounter.angle));
+        const turnLimit = dt * (1.75 + pressure * .9);
+        encounter.angle += clamp(turn, -turnLimit, turnLimit);
+        const speed = 106 + pressure * 42;
+        const forwardX = Math.cos(encounter.angle);
+        const forwardY = Math.sin(encounter.angle);
+        encounter.x += forwardX * speed * dt;
+        encounter.y = clamp(encounter.y + forwardY * speed * dt, 51, height - 30);
+        const coreX = encounter.x + forwardX * 12;
+        const coreY = encounter.y + forwardY * 12;
+        const dx = player.x - coreX;
+        const dy = player.y - coreY;
+        const along = dx * forwardX + dy * forwardY;
+        const across = dy * forwardX - dx * forwardY;
+        if (!inked && along ** 2 / 34 ** 2 + across ** 2 / 22 ** 2 < 1) {
+          encounter.bitten = damage(state, coreX, coreY, onHit);
+        }
+      }
+    } else {
+      const jelly = encounter.kind === "jelly";
+      if (jelly) {
+        const secondPulse = encounter.doublePulse && ticks >= jellySecondWarningTick;
+        if (secondPulse && ticks < jellySecondPulseEndTick) {
+          encounter.phase = ticks < jellySecondPulseTick ? "second-warning" : "active";
+          if (ticks === jellySecondWarningTick) onEncounter?.("jelly-second-warning", encounter);
+        } else {
+          const extraTime = secondPulse ? (jellySecondPulseEndTick - jellySecondWarningTick) * tickSeconds : 0;
+          const cycle = (age - extraTime) % (3.8 - pressure * .45);
+          encounter.phase = cycle < 1.25 ? "drift" : cycle < 2.25 ? "warning" : cycle < 3 ? "active" : "drift";
+        }
+      } else {
+        const near = Math.hypot(player.x - encounter.x, player.y - encounter.y) < 48;
+        const time = (state.tick - encounter.phaseTick) * tickSeconds;
+        const phase = pufferPhases[encounter.phase];
+        if (phase ? time >= phase.duration : near) {
+          encounter.phase = phase?.next ?? "warning";
+          encounter.phaseTick = state.tick;
+        }
+      }
+      const drift = Math.max(24, (state.width + 48) / (jelly ? 10 : 9));
+      const pace = jelly ? 1 : (frosted ? .5 : 1) * (encounter.phase === "drift" ? 1 : .65);
+      encounter.x += encounter.direction * tickSeconds * drift * pace;
+      encounter.y = encounter.base + Math.sin(age * (jelly ? 1.7 : 3) + encounter.wave) * (jelly ? 14 : 8);
+      if (jelly && encounter.doublePulse && ticks === jellySecondPulseEndTick) {
+        const pearlX = clamp(encounter.x - encounter.direction * 12, 25, state.width - 25);
+        addFood(state, "pearl", pearlX, encounter.y - 26, .4);
+      }
+      if (encounter.phase === "active" && (jelly || !inked) &&
+          Math.hypot(player.x - encounter.x, player.y - encounter.y) < (jelly ? jellyRadius : pufferRadius)) {
+        damage(state, encounter.x, encounter.y, onHit);
+      }
+      done = encounter.x < -38 || encounter.x > state.width + 38;
+    }
+    if (done) {
+      state.encounter = null;
+      state.encounterTick = state.tick + Math.ceil((4.4 - pressure * 1.4 + random(state) * 2.8) * tickRate);
+      state.enemyClock = 1.15;
+    }
+  }
+
+  function step(state, input, onCollect, onHit, onEncounter) {
     if (state.over) return;
     const dt = tickSeconds;
     const elapsed = ++state.tick * dt;
@@ -749,6 +922,9 @@ globalThis.KrknDive = (() => {
     if (nextX !== player.x) player.vx = player.knockX = 0;
     if (nextY !== player.y) player.vy = player.knockY = 0;
     player.shield = Math.max(0, player.shield - dt);
+    if (!state.encounter && state.tick >= state.encounterTick && !state.predators.some(fish =>
+      fish.direction < 0 ? fish.x > -40 : fish.x < state.width + 40
+    )) startEncounter(state, onEncounter);
     state.foodClock -= dt;
     state.enemyClock -= dt;
     if (state.foodClock <= 0) {
@@ -758,7 +934,7 @@ globalThis.KrknDive = (() => {
       state.foodClock = Math.max(.27, .83 / current);
     }
     if (state.tick >= state.powerTick) spawnPower(state);
-    if (state.enemyClock <= 0) {
+    if (state.enemyClock <= 0 && !state.encounter && state.tick < state.encounterTick && state.predators.length < 2) {
       const base = 62 + random(state) * (height - 107);
       const direction = elapsed > 15 && random(state) < .22 ? 1 : -1;
       state.predators.push({
@@ -766,7 +942,7 @@ globalThis.KrknDive = (() => {
         y: base, base, phase: random(state) * tau,
         rate: 67 + random(state) * 26, size: 59 + random(state) * 13, direction
       });
-      state.enemyClock = 2.2 - pressure * 1.42 + random(state) * .35;
+      state.enemyClock = 2.2 - pressure * .82 + random(state) * .45;
     }
     state.food = state.food.filter(item => {
       item.x -= item.rate * dt * current;
@@ -780,10 +956,9 @@ globalThis.KrknDive = (() => {
           onCollect?.(item, award);
         } else {
           state.powerUps++;
-          const healed = item.kind === "heart" && state.lives < maxLives;
-          if (item.kind === "heart") state.lives = Math.min(maxLives, state.lives + 1);
+          if (item.kind === "heart") state.lives++;
           else state.powerUntil[item.kind] = state.tick + powerDurations[item.kind];
-          onCollect?.(item, {healed});
+          onCollect?.(item);
         }
         return false;
       }
@@ -791,29 +966,23 @@ globalThis.KrknDive = (() => {
     });
     const predatorDt = dt * (powerRemaining(state, "frost") ? .5 : 1);
     state.predatorTime += predatorDt;
-    const predatorSpeed = 1 + pressure * 1.7;
+    const predatorSpeed = 1 + pressure * .9;
     for (const fish of state.predators) {
       fish.x += fish.direction * fish.rate * predatorDt * predatorSpeed;
       fish.y = fish.base + Math.sin(state.predatorTime * 2 + fish.phase) * 12;
       const coreX = fish.x + fish.direction * fish.size * .13;
       const dx = (player.x - coreX) / (fish.size * .37 + 9);
       const dy = (player.y - fish.y) / (fish.size * .2 + 9);
-      if (player.shield === 0 && !powerRemaining(state, "ink") && Math.hypot(dx, dy) < 1) {
-        state.lives--;
-        state.combo = state.comboUntil = 0;
-        player.shield = 1.65;
-        const away = Math.atan2(player.y - fish.y, player.x - coreX || -fish.direction);
-        player.knockX = Math.cos(away) * 220;
-        player.knockY = Math.sin(away) * 220;
-        onHit?.();
-      }
+      if (!powerRemaining(state, "ink") && Math.hypot(dx, dy) < 1) damage(state, coreX, fish.y, onHit);
     }
     state.predators = state.predators.filter(fish => fish.x > -84 && fish.x < state.width + 84);
+    if (state.encounter) advanceEncounter(state, pressure, onHit, onEncounter);
     state.over = state.lives === 0 || (state.ranked && state.tick >= maxTicks);
   }
 
   return Object.freeze({width, height, tickRate, tickSeconds, maxTicks, inputScale, batchSize, version,
-    maxLives, create, step, powerRemaining, comboWindow, comboRemaining, comboMultiplier});
+    startingLives, sharkBonus, jellyRadius, pufferRadius, create, step, powerRemaining,
+    comboWindow, comboRemaining, comboMultiplier});
 })();
 </script>
 <script>
@@ -977,9 +1146,9 @@ const sprites = {
   }),
   heart: bitmap(18, 18, ctx => {
     const shape = [[1,4],[4,1],[7,1],[9,3],[11,1],[14,1],[17,4],[17,9],[9,17],[1,9]];
-    pixels(ctx,"#6c274d",shape);
-    pixels(ctx,"#ff79a4",[[2,5],[4,3],[7,3],[9,5],[12,3],[14,3],[16,5],[16,8],[9,15],[2,8]]);
-    rect(ctx,"#ffcfde",4,5,3,2);
+    pixels(ctx,"#614348",shape);
+    pixels(ctx,"#ffc45e",[[2,5],[4,3],[7,3],[9,5],[12,3],[14,3],[16,5],[16,8],[9,15],[2,8]]);
+    rect(ctx,"#ffe9ae",4,5,3,2);
   }),
   frost: bitmap(18, 18, ctx => {
     pixels(ctx,"#1f4e7e",[[5,1],[12,1],[17,6],[17,12],[12,17],[5,17],[1,12],[1,6]]);
@@ -988,6 +1157,42 @@ const sprites = {
     rect(ctx,"#edffff",8,4,2,9);
     rect(ctx,"#edffff",5,7,8,2);
     for (const [x, y] of [[6,5],[11,5],[6,10],[11,10]]) rect(ctx,"#edffff",x,y,1,2);
+  }),
+  jelly: bitmap(25, 26, ctx => {
+    for (const [x, length] of [[5,7],[9,10],[14,12],[18,8]]) {
+      rect(ctx, "#472e6d", x, 13, 3, length);
+      rect(ctx, "#bc80e1", x + 1, 14, 1, length);
+      rect(ctx, "#e1b9fb", x + 2, 13 + length, 2, 2);
+    }
+    pixels(ctx,"#302857",[[1,13],[2,8],[5,4],[9,2],[16,2],[21,5],[24,10],[24,15],[20,17],[5,17],[1,15]]);
+    pixels(ctx,"#b78ae7",[[2,13],[4,7],[8,4],[16,4],[20,6],[22,9],[23,14],[19,15],[5,15]]);
+    pixels(ctx,"#edc9ff",[[4,10],[7,6],[11,4],[16,5],[17,7],[10,7],[7,10]]);
+    rect(ctx,"#6e54a1",5,14,15,2);
+    rect(ctx,"#3b2c66",8,10,2,3);
+    rect(ctx,"#3b2c66",15,10,2,3);
+  }),
+  puffer: bitmap(28, 24, ctx => {
+    pixels(ctx,"#59414a",[[1,6],[7,9],[9,5],[16,3],[20,4],[26,8],[27,15],[23,20],[16,22],[10,19],[6,15],[1,18]]);
+    pixels(ctx,"#e0a15e",[[2,8],[7,11],[10,6],[16,4],[20,5],[25,9],[26,14],[22,19],[16,20],[10,17],[6,13],[2,16]]);
+    pixels(ctx,"#ffe4a6",[[9,12],[16,10],[22,11],[25,13],[22,18],[16,20],[11,17]]);
+    rect(ctx,"#b57457",11,7,3,2);
+    rect(ctx,"#b57457",16,6,2,2);
+    rect(ctx,"#49364a",20,8,3,3);
+    rect(ctx,"#fff5c8",21,8,1);
+    rect(ctx,"#965466",21,13,5,3);
+    rect(ctx,"#ffb484",21,13,3,1);
+  }),
+  shark: bitmap(76, 37, ctx => {
+    pixels(ctx,"#13243d",[[1,4],[17,13],[30,11],[39,1],[45,1],[44,10],[57,10],[69,13],[75,17],[75,23],[69,27],[52,29],[43,34],[34,36],[34,28],[20,25],[12,26],[3,33],[5,21],[7,17]]);
+    pixels(ctx,"#517b9c",[[4,7],[17,15],[31,13],[40,3],[43,3],[41,12],[57,12],[69,15],[73,18],[72,23],[65,26],[50,27],[38,33],[38,26],[19,23],[11,23],[6,28],[8,20],[10,17]]);
+    pixels(ctx,"#99c9d5",[[14,19],[30,17],[49,15],[63,15],[70,17],[72,20],[66,24],[51,26],[41,24],[24,22]]);
+    pixels(ctx,"#365870",[[33,17],[45,16],[44,23],[39,30],[35,31],[37,24]]);
+    rect(ctx,"#182947",63,16,4,3);
+    rect(ctx,"#f4ddb0",65,16,2,1);
+    rect(ctx,"#2a405b",60,22,11,2);
+    for (const x of [62, 66, 69]) rect(ctx,"#fff0d2",x,22,1);
+    rect(ctx,"#365870",53,18,1,5);
+    rect(ctx,"#365870",56,17,1,5);
   }),
   predator: bitmap(58, 27, ctx => {
     pixels(ctx,"#172944",[[0,12],[5,8],[13,6],[20,5],[28,0],[33,0],[32,6],[44,9],[52,5],[58,2],[57,12],[54,15],[58,24],[53,24],[44,19],[35,21],[30,26],[24,26],[26,22],[12,22],[5,20],[0,17]]);
@@ -1346,7 +1551,7 @@ const foodKinds = {
   pearl: {color: "#ffe490", size: 21},
   ink: {color: "#d6baff", size: 23, name: "Ink Bubble", message: "Pass through big fish for ten seconds."},
   turbo: {color: "#ffc588", size: 23, name: "Turbo Shrimp", message: "Swim faster for six seconds."},
-  heart: {color: "#ff9fbf", size: 23, name: "Love Heart", message: "One life restored."},
+  heart: {color: "#ffdf96", size: 23, name: "Golden Heart", message: "One extra life."},
   frost: {color: "#9ce7ff", size: 23, name: "Frost Pearl", message: "Big fish slowed for six seconds."}
 };
 const timedStatus = Object.fromEntries(["ink", "turbo", "frost"].map(kind => {
@@ -1358,6 +1563,11 @@ const comboBadge = byId("combo");
 const comboValue = byId("combo-multiplier");
 const comboTime = byId("combo-time");
 const comboFill = byId("combo-fill");
+const encounterStatus = byId("encounter-status");
+const encounterWarning = byId("encounter-warning");
+const hearts = byId("hearts");
+const heartIcons = [...hearts.querySelectorAll("canvas")];
+const heartCount = byId("heart-count");
 const achievements = [
   {id: "first-bite", name: "First Bite", earned: dive => dive.collected > dive.powerUps},
   {id: "pearl-diver", name: "Pearl Diver", earned: dive => dive.pearls >= 3},
@@ -1383,7 +1593,7 @@ let rankedRun;
 let changingPause = false;
 let mode = "intro";
 let score = 0;
-let lives = KrknDive.maxLives;
+let lives = KrknDive.startingLives;
 let recordAtStart = best;
 let elapsed = 0;
 let food = [];
@@ -1397,12 +1607,37 @@ const announce = byId("announce");
 function refreshHud() {
   byId("score").textContent = String(score).padStart(6, "0");
   byId("best").textContent = String(rankedRun ? Math.max(rankedRun.best, score) : best).padStart(6, "0");
-  const hearts = byId("hearts");
   hearts.setAttribute("aria-label", lives + (lives === 1 ? " life remaining" : " lives remaining"));
-  [...hearts.children].forEach((heart, i) => paintIcon(heart, "heart", i < lives ? "#fb8eae" : "#43546b"));
+  const compact = lives > heartIcons.length;
+  heartCount.hidden = !compact;
+  if (compact) heartCount.textContent = "×" + lives;
+  heartIcons.forEach((heart, i) => {
+    heart.hidden = i >= (compact ? 1 : Math.max(lives, KrknDive.startingLives));
+    if (heart.hidden) return;
+    const extra = compact || i >= KrknDive.startingLives;
+    paintIcon(heart, "heart", i >= lives ? "#43546b" : extra ? foodKinds.heart.color : "#fb8eae");
+  });
 }
 
 function refreshDiveStatus() {
+  const encounter = simulation.encounter;
+  const kind = encounter?.kind;
+  const sharkWarning = kind === "shark" && encounter.phase === "warning";
+  const jellyWarning = kind === "jelly" && encounter.phase === "second-warning";
+  const warningLabel = sharkWarning ? (encounter.direction > 0 ? "Shark from the left!" : "Shark from the right!")
+    : jellyWarning ? "Second jellyfish pulse!" : "";
+  encounterWarning.hidden = !warningLabel || mode !== "running";
+  if (warningLabel && encounterWarning.textContent !== warningLabel) {
+    encounterWarning.textContent = warningLabel;
+    encounterWarning.dataset.threat = kind;
+  }
+  const eventLabel = kind === "frenzy" ? "Feeding frenzy!"
+    : kind === "shark" && encounter.phase === "chase" ? "Shark chase!" : "";
+  encounterStatus.hidden = !eventLabel;
+  if (eventLabel && encounterStatus.textContent !== eventLabel) {
+    encounterStatus.textContent = eventLabel;
+    encounterStatus.dataset.threat = kind;
+  }
   for (const [kind, badge] of Object.entries(timedStatus)) {
     const seconds = Math.ceil(KrknDive.powerRemaining(simulation, kind) / KrknDive.tickRate);
     badge.hidden = !seconds;
@@ -1433,7 +1668,12 @@ function resize() {
   if (simulation && !simulation.ranked && !rankedRun) {
     const ratio = nextWidth / width;
     player.x = clamp(player.x * ratio, 15, nextWidth - 15);
-    [...food, ...predators, ...effects].forEach(item => { item.x *= ratio; });
+    [...food, ...effects].forEach(item => { item.x *= ratio; });
+    const encounter = simulation.encounter;
+    for (const fish of predators) fish.x += clamp(fish.x, 0, width) * (ratio - 1);
+    if (encounter && encounter.kind !== "frenzy") {
+      encounter.x += clamp(encounter.x, 0, width) * (ratio - 1);
+    }
     simulation.width = nextWidth;
   }
   width = nextWidth;
@@ -1456,7 +1696,10 @@ function changeMode(next) {
   machine.classList.toggle("is-playing", next === "running" || next === "dying");
   byId("replay-bar").hidden = next !== "replay";
   byId("dive-status").hidden = next !== "running";
-  if (next !== "running") comboBadge.hidden = true;
+  if (next !== "running") {
+    comboBadge.hidden = true;
+    encounterWarning.hidden = true;
+  }
   for (const overlay of ["intro", "setup", "paused", "over", "public-board"]) byId(overlay).hidden = next !== overlay;
   byId("pause").hidden = next !== "running" && next !== "paused";
   byId("pause").setAttribute("aria-label", next === "paused" ? "Resume game" : "Pause game");
@@ -2053,13 +2296,11 @@ function collect(item, award) {
   const {color, name, message} = foodKinds[item.kind];
   happy = .48;
   if (name) {
-    const fullHealth = item.kind === "heart" && !award.healed;
-    burst(item.x, item.y, color, fullHealth ? "Full health" : award.healed ? "+1 life" : name, item.kind);
-    announce.textContent = name + ". " + (fullHealth ? "Already at full health." : message);
+    burst(item.x, item.y, color, item.kind === "heart" ? "+1 life" : name, item.kind);
+    announce.textContent = name + ". " + message;
     sound([[560,0,.12],[840,.065,.14],[1160,.13,.24]]);
     return;
   }
-  if (!rankedRun) saveLocalBest(simulation.score);
   const {points, multiplier, tierUp} = award;
   burst(item.x, item.y, color, "+" + points, item.kind);
   if (tierUp) {
@@ -2084,6 +2325,27 @@ function hit() {
   navigator.vibrate?.(simulation.lives ? 35 : [45, 40, 70]);
   if (simulation.lives) {
     announce.textContent = simulation.lives + (simulation.lives === 1 ? " life remaining." : " lives remaining.");
+  }
+}
+
+function reportEncounter(kind, encounter) {
+  if (kind === "shark") {
+    const side = encounter.direction > 0 ? "left" : "right";
+    announce.textContent = "Shark approaching from the " + side + ".";
+    navigator.vibrate?.([65, 85, 65, 125, 120]);
+    sound([[220,0,.14],[294,.15,.17],[220,.38,.14],[349,.53,.26]]);
+  } else if (kind === "jelly-second-warning") {
+    announce.textContent = "Second jellyfish pulse. Clear the ring.";
+    sound([[390,0,.14],[470,.19,.19]]);
+  } else if (kind === "frenzy") {
+    announce.textContent = "Feeding frenzy. Grab the extra snacks!";
+    sound([[440,0,.12],[660,.09,.14],[880,.18,.24]]);
+  } else if (kind === "escaped") {
+    announce.textContent = "You escaped the shark. " + KrknDive.sharkBonus + " bonus points.";
+    burst(player.x, player.y, "#ffdf96", "ESCAPED +" + KrknDive.sharkBonus);
+    sound([[523,0,.12],[659,.08,.14],[880,.16,.26]]);
+  } else if (kind === "retreat") {
+    announce.textContent = "The shark swam away.";
   }
 }
 
@@ -2112,11 +2374,12 @@ function advance(dt) {
     if (run && !run.failure && !run.result) run.pending.push(input);
     const previousScore = simulation.score;
     const previousLives = simulation.lives;
-    KrknDive.step(simulation, input, collect, hit);
+    KrknDive.step(simulation, input, collect, hit, reportEncounter);
     if (run && !run.sending && run.pending.length >= KrknDive.batchSize) void sendRanked(run);
     if (run && run.pending.length > KrknDive.tickRate * 12) failRanked(run, "The ranked connection was lost.");
     score = simulation.score;
     lives = simulation.lives;
+    if (!run && score !== previousScore) saveLocalBest(score);
     if (score !== previousScore || lives !== previousLives) refreshHud();
   }
   elapsed = simulation.tick * tick;
@@ -2189,8 +2452,12 @@ function drawPlayer() {
   const ink = KrknDive.powerRemaining(simulation, "ink");
   const turbo = KrknDive.powerRemaining(simulation, "turbo");
   const frost = KrknDive.powerRemaining(simulation, "frost");
-  const danger = !player.shield && !ink && predators.some(fish =>
-    Math.abs(player.x - fish.x) < 73 && Math.abs(player.y - fish.y) < 35
+  const encounter = simulation.encounter;
+  const danger = !player.shield && (
+    !ink && predators.some(fish => Math.abs(player.x - fish.x) < 73 && Math.abs(player.y - fish.y) < 35) ||
+    encounter && (!ink || encounter.kind === "jelly") &&
+      ["warning", "second-warning", "active", "chase"].includes(encounter.phase) &&
+      Math.hypot(player.x - encounter.x, player.y - encounter.y) < 78
   );
   const injured = player.shield > 1.27;
   let mood = "calm";
@@ -2242,6 +2509,85 @@ function drawPlayer() {
   pen.restore();
 }
 
+function drawEncounter(encounter) {
+  if (!encounter || encounter.kind === "frenzy") return;
+  const {kind, x, direction, phase} = encounter;
+  const y = Math.round(encounter.y);
+  if (kind === "shark") {
+    if (phase === "warning") {
+      const fromLeft = direction > 0;
+      const edge = fromLeft ? 0 : width;
+      pen.save();
+      pen.globalAlpha = .7;
+      paintedSprite(sprites.shark, edge, y, 85, !fromLeft);
+      pen.restore();
+      for (const offset of [24, 36]) {
+        const tip = edge + direction * offset;
+        pixels(pen, "#ffadb4", [[tip - direction * 6,y-7],[tip,y],[tip - direction * 6,y+7],
+          [tip - direction * 9,y+7],[tip - direction * 3,y],[tip - direction * 9,y-7]]);
+      }
+    } else if (phase === "retreat") {
+      pen.save();
+      pen.globalAlpha = .55;
+      paintedSprite(sprites.shark, x, y, 90, direction < 0);
+      pen.restore();
+    } else {
+      const left = Math.cos(encounter.angle) < 0;
+      pen.save();
+      pen.translate(Math.round(x), y);
+      pen.rotate(encounter.angle + (left ? Math.PI : 0));
+      paintedSprite(sprites.shark, 0, 0, 90, left);
+      pen.restore();
+    }
+    return;
+  }
+  const jelly = kind === "jelly";
+  const active = phase === "active";
+  const warning = phase === "warning" || phase === "second-warning";
+  const radius = jelly ? KrknDive.jellyRadius : KrknDive.pufferRadius;
+  const cx = Math.round(x);
+  const cy = Math.round(y);
+  if (active || warning) {
+    pen.save();
+    pen.beginPath();
+    pen.arc(cx, cy, radius, 0, TAU);
+    pen.strokeStyle = jelly ? active ? "#e1f5ff" : "#ddb6ff" : active ? "#ffd593" : "#ffc690";
+    pen.lineWidth = active ? 2 : 1;
+    if (warning) {
+      pen.setLineDash([3, 4]);
+      pen.globalAlpha = reduceMotion ? .85 : .78 + Math.sin(elapsed * 19) * .19;
+      if (phase === "second-warning") {
+        pen.moveTo(cx + radius - 5, cy);
+        pen.arc(cx, cy, radius - 5, 0, TAU);
+      }
+    } else {
+      pen.fillStyle = jelly ? "#b18cf44a" : "#f5ab5e25";
+      pen.fill();
+    }
+    pen.stroke();
+    pen.restore();
+  }
+  if (active) {
+    for (let i = 0; i < 8; i++) {
+      const angle = (jelly && !reduceMotion ? elapsed * .7 : .2) + i * TAU / 8;
+      const dx = Math.cos(angle);
+      const dy = Math.sin(angle);
+      if (jelly) {
+        const spark = radius - (i % 2 ? 6 : 2);
+        twinkle(cx + dx * spark, cy + dy * spark, "#e1fbff", 2);
+      } else {
+        pixels(pen, "#ffc17e", [
+          [cx + dx * radius, cy + dy * radius],
+          [cx + dx * 18 - dy * 4, cy + dy * 18 + dx * 4],
+          [cx + dx * 18 + dy * 4, cy + dy * 18 - dx * 4]
+        ]);
+      }
+    }
+  }
+  const size = jelly ? 28 : active ? 44 : warning ? 37 : 28;
+  paintedSprite(sprites[kind], cx, cy, size, !jelly && direction < 0);
+}
+
 function drawDive() {
   for (const item of food) drawFood(item, elapsed);
   const frost = KrknDive.powerRemaining(simulation, "frost");
@@ -2251,6 +2597,7 @@ function drawDive() {
     const pulse = Math.sin(simulation.predatorTime * 8 + fish.phase) * 2;
     paintedSprite(predatorSprite, fish.x, fish.y + pulse, Math.round(fish.size), fish.direction > 0);
   }
+  drawEncounter(simulation.encounter);
   drawPlayer();
   for (const effect of effects) {
     pen.globalAlpha = Math.min(1, effect.life / effect.max * 1.7);
