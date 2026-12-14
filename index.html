@@ -155,14 +155,27 @@ canvas { image-rendering: pixelated }
   gap: 4px;
   pointer-events: none;
 }
-.dive-status span {
+.dive-status > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
   padding: 4px 6px;
   background: #071f2de8;
   border: 1px solid #76bcc357;
   font: bold 11px/1.2 var(--mono);
   white-space: nowrap;
 }
-#current-warning, #frenzy-status { color: var(--gold) }
+.dive-status canvas { width: 16px; height: 16px }
+#combo {
+  min-width: 78px;
+  color: var(--gold);
+  border-color: #cda9579e;
+  font: bold 12px/1 var(--mono);
+}
+#combo small { color: #edd080; letter-spacing: .08em }
+.combo-values { display: flex; justify-content: space-between; gap: 7px; margin-top: 4px }
+.combo-track { height: 3px; margin-top: 4px; background: #664d32 }
+#combo-fill { display: block; height: 100%; background: var(--gold); transform-origin: left }
 .readouts { display: flex; gap: 7px }
 .readout, .life-readout {
   min-width: 112px;
@@ -284,6 +297,29 @@ h1, h2, p { margin: 0 }
 .results { display: flex; gap: 24px; margin-top: 19px; color: #a9c6cb; font: bold 11px/1.4 var(--mono); text-transform: uppercase; letter-spacing: .12em }
 .results strong { display: block; margin-top: 4px; font-size: 26px; color: var(--gold); letter-spacing: .03em }
 .new-best { color: var(--gold) !important }
+#over .message { width: min(385px, 100%); padding: 16px }
+#over .splash-mascot { width: 55px }
+#over .results { width: 100%; display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; margin-top: 12px }
+#over .results > div { padding: 6px 3px; background: #102b38; border-top: 1px solid #31515b }
+#over .results strong { font-size: clamp(16px, 4vw, 22px) }
+#dive-achievements { width: 100%; margin-top: 10px; color: var(--mint); font: 12px/1.4 var(--mono) }
+#dive-achievements small { display: block; color: var(--muted); margin-bottom: 3px; text-transform: uppercase }
+.result-actions { display: flex; justify-content: center; flex-wrap: wrap; gap: 6px; margin-top: 7px }
+#restart { margin-top: 12px }
+#over .result-actions .utility { margin: 0 }
+#replay-bar {
+  position: absolute;
+  z-index: 5;
+  inset: auto 12px 12px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  color: var(--gold);
+  font: bold 12px var(--mono);
+  pointer-events: none;
+}
+#replay-bar > * { pointer-events: auto; background: #071f2de8; padding: 8px }
 .legend {
   display: grid;
   grid-template-columns: .94fr 1.39fr 1fr;
@@ -366,7 +402,7 @@ body:has(.machine.expanded) { overflow: hidden }
   .brand strong { font-size: 13px }
   .utility { padding: 0 7px; gap: 5px }
   .machine { padding: 3px }
-  .stage { height: max(465px, calc(100svh - 68px)); height: max(465px, calc(100dvh - 68px)) }
+  .stage { height: max(320px, calc(100svh - 68px)) }
   .hud { top: 8px; left: 8px; right: 8px; gap: 4px }
   .readouts, .hud-right { gap: 4px }
   .readout, .life-readout { min-width: auto; padding: 6px 7px }
@@ -382,6 +418,16 @@ body:has(.machine.expanded) { overflow: hidden }
 @media (max-width: 380px) {
   .readout, .life-readout { padding-inline: 5px }
   .number { font-size: 15px }
+}
+@media (max-width: 410px) {
+  #combo { min-width: 0; font-size: 11px }
+  .combo-values { gap: 4px }
+  .readouts:has(#combo:not([hidden])) #best-readout { display: none }
+}
+@media (pointer: coarse) {
+  .machine.is-playing { overscroll-behavior: none; user-select: none }
+  html:has(.machine.is-playing), body:has(.machine.is-playing) { overscroll-behavior: none }
+  #pause, #exit-wide { width: 36px; min-height: 40px }
 }
 @media (max-height: 550px) and (orientation: landscape) {
   .topbar { height: 48px }
@@ -399,18 +445,19 @@ body:has(.machine.expanded) { overflow: hidden }
   .message p { margin-top: 6px }
   .results { margin-top: 6px }
   .results strong { font-size: 21px }
+  #over .splash-mascot { display: none }
 }
 @media (prefers-reduced-motion: reduce) { .splash-mascot { animation: none } }
 #ocean.ranked { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%) }
 #intro, #setup, #over, #public-board { overflow: auto; align-items: safe center }
 #ranked-start { margin-top: 8px }
-#intro .utility + .utility, #over .utility + .utility { margin-top: 8px }
+#intro .utility + .utility { margin-top: 8px }
 #setup-form { display: grid; width: 100%; gap: 8px; text-align: left; margin-top: 12px }
 #setup-form label { display: grid; gap: 4px; color: #bed6d7; font-size: 13px }
 #setup-form input { width: 100%; color: #f0fafa; background: #102b38; border: 1px solid #65b5bb; padding: 7px; font: inherit }
 #setup-form p { margin: 0; font-size: 12px }
 #setup-form .primary { margin-top: 4px; justify-self: center }
-#setup-back, #edit-player, #over-board, #board-back, #share-score { margin-top: 8px }
+#setup-back, #board-back { margin-top: 8px }
 .leaderboard { width: 100%; max-height: 132px; overflow: auto; margin-top: 8px; text-align: left }
 #public-board .leaderboard { max-height: 230px }
 #board-pages { display: flex; align-items: center; justify-content: center; gap: 8px; margin-top: 8px }
@@ -470,7 +517,12 @@ body:has(.machine.expanded) { overflow: hidden }
       <div class="hud">
         <div class="readouts">
           <div class="readout"><small>Score</small><span class="number" id="score">000000</span></div>
-          <div class="readout"><small>Best</small><span class="number" id="best">000000</span></div>
+          <div class="readout" id="best-readout"><small>Best</small><span class="number" id="best">000000</span></div>
+          <div class="readout" id="combo" hidden>
+            <small>Combo</small>
+            <div class="combo-values"><span id="combo-multiplier">×1</span><span id="combo-time"></span></div>
+            <div class="combo-track" aria-hidden="true"><span id="combo-fill"></span></div>
+          </div>
         </div>
         <div class="hud-right">
           <div class="life-readout"><small>Lives</small><div class="hearts" id="hearts" role="img" aria-label="3 lives">
@@ -481,12 +533,11 @@ body:has(.machine.expanded) { overflow: hidden }
         </div>
       </div>
       <div class="dive-status" id="dive-status" hidden>
-        <span id="current-warning" hidden>Current rising!</span>
-        <span id="ink-status" hidden></span>
-        <span id="turbo-status" hidden></span>
-        <span id="frost-status" hidden></span>
-        <span id="frenzy-status" hidden>Feeding frenzy ×2</span>
+        <span id="ink-status" hidden><canvas width="20" height="20" data-sprite="ink" aria-hidden="true"></canvas><b></b></span>
+        <span id="turbo-status" hidden><canvas width="20" height="20" data-sprite="turbo" aria-hidden="true"></canvas><b></b></span>
+        <span id="frost-status" hidden><canvas width="20" height="20" data-sprite="frost" aria-hidden="true"></canvas><b></b></span>
       </div>
+      <div id="replay-bar" hidden><span>Last moments</span><button class="utility" id="exit-replay" type="button">Back to results</button></div>
       <div class="overlay" id="intro">
         <div class="splash">
           <canvas class="splash-mascot" width="64" height="54" data-sprite="krkn" aria-hidden="true"></canvas>
@@ -540,16 +591,25 @@ body:has(.machine.expanded) { overflow: hidden }
           <canvas class="splash-mascot" width="64" height="54" data-sprite="ouch" aria-hidden="true"></canvas>
           <h2>Dive over</h2>
           <p id="over-caption">The big fish got you!</p>
-          <div class="results"><div>Final score<strong id="final-score">0</strong></div><div>Best score<strong id="final-best">0</strong></div></div>
+          <div class="results">
+            <div>Score<strong id="final-score">0</strong></div>
+            <div>Best<strong id="final-best">0</strong></div>
+            <div>Survived<strong id="final-time">0:00</strong></div>
+            <div>Collected<strong id="final-collected">0</strong></div>
+          </div>
+          <div id="dive-achievements"><small>Achievements</small><span id="achievement-names"></span></div>
+          <button class="primary" id="restart" type="button"><canvas width="12" height="12" data-icon="replay" aria-hidden="true"></canvas>Dive again</button>
+          <div class="result-actions">
+            <button class="utility" id="watch-replay" type="button">Watch replay</button>
+            <button class="utility" id="ranked-again" type="button" hidden>Ranked again</button>
+            <button class="utility" id="share-score" type="button">Share score</button>
+            <button class="utility" id="over-board" type="button" hidden>Leaderboard</button>
+          </div>
           <p id="ranked-status" role="status"></p>
           <section class="leaderboard" id="leaderboard" hidden tabindex="0" aria-label="All-time leaderboard">
             <h3>All-time top 10</h3>
             <ol id="leaders"></ol>
           </section>
-          <button class="primary" id="restart" type="button"><canvas width="12" height="12" data-icon="replay" aria-hidden="true"></canvas>Dive again</button>
-          <button class="utility" id="share-score" type="button">Share score</button>
-          <button class="utility" id="edit-player" type="button" hidden>Practice</button>
-          <button class="utility" id="over-board" type="button" hidden>Leaderboard</button>
         </div>
       </div>
       <dialog class="message" id="score-share" aria-labelledby="share-title">
@@ -584,7 +644,7 @@ body:has(.machine.expanded) { overflow: hidden }
     </section>
     <section class="guide">
       <span class="guide-icon"><canvas width="34" height="18" data-sprite="predator" aria-hidden="true"></canvas></span>
-      <div><h2>Dodge</h2><p>Big fish take a life and get faster every 15 seconds, up to a limit.</p></div>
+      <div><h2>Dodge</h2><p>Big fish take a life. They swim faster and appear more often the longer you survive.</p></div>
     </section>
     <section class="guide power-guide">
       <span class="guide-icon"><canvas width="12" height="12" data-icon="spark" aria-hidden="true"></canvas></span>
@@ -593,7 +653,7 @@ body:has(.machine.expanded) { overflow: hidden }
         <span><canvas width="18" height="18" data-sprite="turbo" aria-hidden="true"></canvas>Turbo Shrimp · swim 50% faster for 6s</span>
         <span><canvas width="18" height="18" data-sprite="heart" aria-hidden="true"></canvas>Love Heart · restore one life</span>
         <span><canvas width="18" height="18" data-sprite="frost" aria-hidden="true"></canvas>Frost Pearl · slow big fish by 50% for 6s</span>
-      </p><p>Grab five snacks in four seconds for double points. Keep eating to extend the streak.</p></div>
+      </p><p>Grab your next snack within four seconds to keep the combo. Earn ×2 at five snacks and ×3 at eight.</p></div>
     </section>
   </aside>
 </main>
@@ -607,13 +667,10 @@ globalThis.KrknDive = (() => {
   const maxTicks = tickRate * 60 * 15;
   const inputScale = 100;
   const batchSize = 15;
-  const version = 2;
+  const version = 3;
   const tau = Math.PI * 2;
   const maxLives = 3;
-  const currentInterval = 15 * tickRate;
-  const maxCurrentLevel = 14;
-  const frenzyWindow = 4 * tickRate;
-  const frenzyTarget = 5;
+  const comboWindow = 4 * tickRate;
   const powerDurations = Object.freeze({ink: 10 * tickRate, turbo: 6 * tickRate, frost: 6 * tickRate});
   const timedPowers = Object.keys(powerDurations);
   const kinds = {
@@ -624,11 +681,8 @@ globalThis.KrknDive = (() => {
   };
   const clamp = (n, min, max) => Math.max(min, Math.min(max, n));
   const powerRemaining = (state, kind) => Math.max(0, state.powerUntil[kind] - state.tick);
-  const frenzyActive = state => state.frenzyUntil > state.tick;
-  const currentRising = tick => {
-    const nextLevel = Math.floor(tick / currentInterval) + 1;
-    return nextLevel <= maxCurrentLevel && tick >= nextLevel * currentInterval - tickRate;
-  };
+  const comboRemaining = state => Math.max(0, state.comboUntil - state.tick);
+  const comboMultiplier = count => count >= 8 ? 3 : count >= 5 ? 2 : 1;
 
   function random(state) {
     state.seed = (Math.imul(state.seed, 1664525) + 1013904223) >>> 0;
@@ -641,12 +695,12 @@ globalThis.KrknDive = (() => {
 
   function create(seed, playWidth = width) {
     const state = {
-      seed, width: playWidth, tick: 0, score: 0, lives: maxLives, over: false,
+      seed, width: playWidth, tick: 0, score: 0, lives: maxLives, over: false, ranked: false,
       foodClock: .85, enemyClock: 4.2, food: [], predators: [],
       powerTick: 7 * tickRate, powerIndex: seed % timedPowers.length,
       powerUntil: {ink: 0, turbo: 0, frost: 0}, predatorTime: 0,
-      snackTicks: [], frenzyUntil: 0,
-      player: {x: playWidth * .30, y: height * .53, vx: 0, vy: 0, facing: 1, shield: 0}
+      combo: 0, comboUntil: 0, bestCombo: 0, collected: 0, pearls: 0, powerUps: 0,
+      player: {x: playWidth * .30, y: height * .53, vx: 0, vy: 0, knockX: 0, knockY: 0, facing: 1, shield: 0}
     };
     addFood(state, "fish", playWidth * .60, height * .46);
     addFood(state, "kelp", playWidth * .82, height * .68);
@@ -662,34 +716,38 @@ globalThis.KrknDive = (() => {
   }
 
   function awardSnack(state, points) {
-    while (state.snackTicks.length && state.tick - state.snackTicks[0] >= frenzyWindow) {
-      state.snackTicks.shift();
-    }
-    state.snackTicks.push(state.tick);
-    const startsFrenzy = !frenzyActive(state) && state.snackTicks.length >= frenzyTarget;
-    if (startsFrenzy || frenzyActive(state)) {
-      state.frenzyUntil = state.tick + frenzyWindow;
-      points *= 2;
-    }
+    const previous = comboMultiplier(state.combo);
+    const multiplier = comboMultiplier(++state.combo);
+    state.comboUntil = state.tick + comboWindow;
+    state.bestCombo = Math.max(state.bestCombo, state.combo);
+    points *= multiplier;
     state.score += points;
-    return {points, startsFrenzy};
+    return {points, multiplier, tierUp: multiplier > previous};
   }
 
   function step(state, input, onCollect, onHit) {
     if (state.over) return;
     const dt = tickSeconds;
     const elapsed = ++state.tick * dt;
+    if (!comboRemaining(state)) state.combo = 0;
     const current = 1 + Math.min(1.85, elapsed / 54);
+    const pressure = 1 - Math.exp(-elapsed / 65);
     const player = state.player;
     const [x, y] = input;
     const length = Math.max(inputScale, Math.hypot(x, y));
     const speed = (135 + Math.min(34, elapsed * .56)) * (powerRemaining(state, "turbo") ? 1.5 : 1);
-    const smooth = 1 - Math.exp(-10 * dt);
+    const smooth = 1 - Math.exp(-(x || y ? 13 : 9) * dt);
     player.vx += (x * speed / length - player.vx) * smooth;
     player.vy += (y * speed / length - player.vy) * smooth;
+    player.knockX *= .91;
+    player.knockY *= .91;
     if (Math.abs(player.vx) > 12) player.facing = Math.sign(player.vx);
-    player.x = clamp(player.x + player.vx * dt, 14, state.width - 14);
-    player.y = clamp(player.y + player.vy * dt, 39, height - 17);
+    const nextX = player.x + (player.vx + player.knockX) * dt;
+    const nextY = player.y + (player.vy + player.knockY) * dt;
+    player.x = clamp(nextX, 14, state.width - 14);
+    player.y = clamp(nextY, 39, height - 17);
+    if (nextX !== player.x) player.vx = player.knockX = 0;
+    if (nextY !== player.y) player.vy = player.knockY = 0;
     player.shield = Math.max(0, player.shield - dt);
     state.foodClock -= dt;
     state.enemyClock -= dt;
@@ -708,29 +766,32 @@ globalThis.KrknDive = (() => {
         y: base, base, phase: random(state) * tau,
         rate: 67 + random(state) * 26, size: 59 + random(state) * 13, direction
       });
-      state.enemyClock = Math.max(.46, 2.2 / current) + random(state) * .38;
+      state.enemyClock = 2.2 - pressure * 1.42 + random(state) * .35;
     }
     state.food = state.food.filter(item => {
       item.x -= item.rate * dt * current;
       item.y = item.base + Math.sin(elapsed * 2.7 + item.phase) * 6;
       const {radius, points} = kinds[item.kind];
       if (Math.hypot(player.x - item.x, player.y - item.y) < 12 + radius) {
+        state.collected++;
         if (points) {
+          if (item.kind === "pearl") state.pearls++;
           const award = awardSnack(state, points);
-          onCollect?.(item, award.points, award.startsFrenzy);
+          onCollect?.(item, award);
         } else {
+          state.powerUps++;
+          const healed = item.kind === "heart" && state.lives < maxLives;
           if (item.kind === "heart") state.lives = Math.min(maxLives, state.lives + 1);
           else state.powerUntil[item.kind] = state.tick + powerDurations[item.kind];
-          onCollect?.(item, 0);
+          onCollect?.(item, {healed});
         }
         return false;
       }
       return item.x > -25;
     });
-    const level = Math.min(maxCurrentLevel, Math.floor(state.tick / currentInterval));
     const predatorDt = dt * (powerRemaining(state, "frost") ? .5 : 1);
     state.predatorTime += predatorDt;
-    const predatorSpeed = 1.08 ** level;
+    const predatorSpeed = 1 + pressure * 1.7;
     for (const fish of state.predators) {
       fish.x += fish.direction * fish.rate * predatorDt * predatorSpeed;
       fish.y = fish.base + Math.sin(state.predatorTime * 2 + fish.phase) * 12;
@@ -739,9 +800,11 @@ globalThis.KrknDive = (() => {
       const dy = (player.y - fish.y) / (fish.size * .2 + 9);
       if (player.shield === 0 && !powerRemaining(state, "ink") && Math.hypot(dx, dy) < 1) {
         state.lives--;
-        state.snackTicks.length = 0;
-        state.frenzyUntil = 0;
+        state.combo = state.comboUntil = 0;
         player.shield = 1.65;
+        const away = Math.atan2(player.y - fish.y, player.x - coreX || -fish.direction);
+        player.knockX = Math.cos(away) * 220;
+        player.knockY = Math.sin(away) * 220;
         onHit?.();
       }
     }
@@ -750,7 +813,7 @@ globalThis.KrknDive = (() => {
   }
 
   return Object.freeze({width, height, tickRate, tickSeconds, maxTicks, inputScale, batchSize, version,
-    maxLives, create, step, powerRemaining, frenzyActive, currentRising});
+    maxLives, create, step, powerRemaining, comboWindow, comboRemaining, comboMultiplier});
 })();
 </script>
 <script>
@@ -806,17 +869,18 @@ function octopus(frame, mood) {
       [[39,33],[38,43],[44,50],[51,51],[55,47],[55,43],[51,43],[49,46],[47,43],[48,35]],
       [[45,30],[46,39],[53,46],[60,46],[64,42],[64,34],[60,34],[60,39],[55,39],[54,34],[50,28]]
     ];
-    const lift = Math.sin(frame * Math.PI / 2);
+    const amplitude = {swim: 4, happy: 3, scared: 4, ouch: 3, death: 2}[mood] ?? 2;
+    const lift = Math.sin(frame * Math.PI / 2) * amplitude;
     tentacles.forEach((arm, index) => {
-      const wave = arm.map(([x, y]) => [x, y + (y > 34 ? Math.round(lift * (index % 2 ? -2 : 2)) : 0)]);
+      const wave = arm.map(([x, y]) => [x, y + (y > 34 ? Math.round(lift * (index % 2 ? -1 : 1)) : 0)]);
       pixels(ctx, "#281a49", wave);
       const inside = wave.map(([x, y]) => [Math.round(x * .83 + wave[0][0] * .17), Math.round(y * .79 + (wave[0][1] + 7) * .21)]);
       pixels(ctx, index % 2 ? "#a04282" : "#d75e9e", inside);
     });
-    rect(ctx, "#fb91ba", 6, 43 + lift * 2, 5, 2);
-    rect(ctx, "#f18bb4", 18, 45 - lift * 2, 5, 2);
-    rect(ctx, "#f18bb4", 33, 48 + lift * 2, 3, 2);
-    rect(ctx, "#f18bb4", 54, 41 + lift * 2, 5, 2);
+    rect(ctx, "#fb91ba", 6, 43 + lift, 5, 2);
+    rect(ctx, "#f18bb4", 18, 45 - lift, 5, 2);
+    rect(ctx, "#f18bb4", 33, 48 + lift, 3, 2);
+    rect(ctx, "#f18bb4", 54, 41 + lift, 5, 2);
     const head = [[12,35],[12,18],[15,11],[21,5],[27,3],[39,3],[46,6],[52,13],[55,21],[55,34],[50,41],[43,44],[23,44],[16,41]];
     pixels(ctx, "#281a49", head);
     pixels(ctx, "#c35391", [[14,34],[14,18],[18,11],[25,6],[38,5],[46,8],[51,15],[53,22],[53,33],[48,39],[41,42],[24,42],[17,39]]);
@@ -828,24 +892,35 @@ function octopus(frame, mood) {
     rect(ctx, "#fa9ac3", 46, 21, 4, 2);
     rect(ctx, "#f9a3c5", 18, 30, 6, 3);
     rect(ctx, "#f9a3c5", 44, 30, 6, 3);
-    if (mood === "blink" || mood === "ouch") {
+    if (mood === "death") {
+      for (const x of [23, 39]) {
+        for (let i = 0; i < 6; i++) {
+          rect(ctx, "#331e47", x + i, 23 + i, 2);
+          rect(ctx, "#331e47", x + i, 28 - i, 2);
+        }
+      }
+    } else if (mood === "blink" || mood === "ouch" || (mood === "happy" && frame % 2)) {
       for (const x of [23, 39]) {
         rect(ctx, "#331e47", x, 25, 6, 2);
         if (mood === "ouch") rect(ctx, "#331e47", x + 2, 23, 2, 6);
       }
     } else {
       for (const x of [23, 39]) {
-        rect(ctx, "#331e47", x, 22, 7, 9);
-        rect(ctx, "#fff0e2", x + 1, 23, 3, 3);
+        rect(ctx, "#331e47", x, mood === "scared" ? 20 : 22, 7, mood === "scared" ? 11 : 9);
+        rect(ctx, "#fff0e2", x + 1, mood === "scared" ? 21 : 23, 3, 3);
         rect(ctx, "#914979", x + 4, 28, 2, 2);
       }
     }
-    if (mood === "ouch") {
+    if (mood === "scared") {
+      rect(ctx, "#51284f", 32, 30, 5, 7);
+      rect(ctx, "#feacbd", 33, 35, 3, 1);
+    } else if (mood === "ouch" || mood === "death") {
       rect(ctx, "#51284f", 32, 32, 5, 5);
     } else if (mood === "happy") {
-      rect(ctx, "#542a55", 30, 31, 8, 4);
-      rect(ctx, "#542a55", 32, 35, 4, 1);
-      rect(ctx, "#feacbd", 33, 34, 3, 1);
+      const open = frame % 2 ? 2 : 5;
+      rect(ctx, "#542a55", 30, 31, 8, open);
+      rect(ctx, "#542a55", 32, 31 + open, 4, 1);
+      rect(ctx, "#feacbd", 33, 30 + open, 3, 1);
     } else {
       rect(ctx, "#542a55", 32, 32, 5, 1);
       rect(ctx, "#542a55", 33, 33, 3, 1);
@@ -854,7 +929,7 @@ function octopus(frame, mood) {
 }
 
 const moods = {};
-for (const mood of ["calm", "blink", "ouch", "happy"]) {
+for (const mood of ["calm", "blink", "swim", "scared", "ouch", "happy", "death"]) {
   moods[mood] = Array.from({length: 4}, (_, frame) => octopus(frame, mood));
 }
 const sprites = {
@@ -1279,13 +1354,29 @@ const timedStatus = Object.fromEntries(["ink", "turbo", "frost"].map(kind => {
   badge.style.color = foodKinds[kind].color;
   return [kind, badge];
 }));
-const currentWarning = byId("current-warning");
-const frenzyStatus = byId("frenzy-status");
+const comboBadge = byId("combo");
+const comboValue = byId("combo-multiplier");
+const comboTime = byId("combo-time");
+const comboFill = byId("combo-fill");
+const achievements = [
+  {id: "first-bite", name: "First Bite", earned: dive => dive.collected > dive.powerUps},
+  {id: "pearl-diver", name: "Pearl Diver", earned: dive => dive.pearls >= 3},
+  {id: "reef-feast", name: "Reef Feast", earned: dive => dive.bestCombo >= 8},
+  {id: "deep-diver", name: "Deep Diver", earned: dive => dive.tick >= 60 * KrknDive.tickRate}
+];
+const unlockedAchievements = new Set((storage.read("achievements") || "").split(",").filter(Boolean));
 const keys = new Set();
 const movementKeys = ["arrowleft","arrowright","arrowup","arrowdown","a","d","w","s"];
 const effects = [];
 let player = {x: 0, y: 0, vx: 0, vy: 0, facing: 1, shield: 0};
 let happy = 0;
+let deathTime = 0;
+const deathDuration = reduceMotion ? .16 : .68;
+const replayFrames = [];
+const replayInterval = .10;
+const replayLimit = 40;
+let replayTime = 0;
+let nextReplaySample = 0;
 let simulation;
 let accumulated = 0;
 let rankedRun;
@@ -1315,13 +1406,19 @@ function refreshDiveStatus() {
   for (const [kind, badge] of Object.entries(timedStatus)) {
     const seconds = Math.ceil(KrknDive.powerRemaining(simulation, kind) / KrknDive.tickRate);
     badge.hidden = !seconds;
+    const text = badge.lastElementChild;
     const label = foodKinds[kind].name + " " + seconds + "s";
-    if (seconds && badge.textContent !== label) badge.textContent = label;
+    if (seconds && text.textContent !== label) text.textContent = label;
   }
-  const rising = KrknDive.currentRising(simulation.tick);
-  if (rising && currentWarning.hidden) announce.textContent = "Current rising. Big fish are about to speed up.";
-  currentWarning.hidden = !rising;
-  frenzyStatus.hidden = !KrknDive.frenzyActive(simulation);
+  const remaining = KrknDive.comboRemaining(simulation);
+  comboBadge.hidden = !remaining || mode !== "running";
+  if (remaining) {
+    const multiplier = "×" + KrknDive.comboMultiplier(simulation.combo);
+    const time = (Math.ceil(remaining * 10 / KrknDive.tickRate) / 10).toFixed(1) + "s";
+    if (comboValue.textContent !== multiplier) comboValue.textContent = multiplier;
+    if (comboTime.textContent !== time) comboTime.textContent = time;
+    comboFill.style.transform = "scaleX(" + remaining / KrknDive.comboWindow + ")";
+  }
 }
 
 function resize() {
@@ -1332,6 +1429,7 @@ function resize() {
   ocean.style.height = rankedRun ? height * scale + "px" : "";
   const nextWidth = rankedRun ? KrknDive.width : Math.max(110, Math.round(bounds.width / Math.max(bounds.height, 1) * height));
   if (nextWidth === width && backdrop) return;
+  if (drag) releaseControls();
   if (simulation && !simulation.ranked && !rankedRun) {
     const ratio = nextWidth / width;
     player.x = clamp(player.x * ratio, 15, nextWidth - 15);
@@ -1355,14 +1453,18 @@ function releaseControls() {
 }
 function changeMode(next) {
   mode = next;
+  machine.classList.toggle("is-playing", next === "running" || next === "dying");
+  byId("replay-bar").hidden = next !== "replay";
   byId("dive-status").hidden = next !== "running";
+  if (next !== "running") comboBadge.hidden = true;
   for (const overlay of ["intro", "setup", "paused", "over", "public-board"]) byId(overlay).hidden = next !== overlay;
   byId("pause").hidden = next !== "running" && next !== "paused";
   byId("pause").setAttribute("aria-label", next === "paused" ? "Resume game" : "Pause game");
   byId("pause").title = next === "paused" ? "Resume (Esc)" : "Pause (Esc)";
   paintIcon(byId("pause").querySelector("canvas"), next === "paused" ? "play" : "pause", "#9ae6db");
   if (next !== "running") releaseControls();
-  const focusTarget = {running: ocean, paused: byId("resume"), over: byId("restart"), setup: byId("setup-form").elements.nickname}[next];
+  const focusTarget = {running: ocean, paused: byId("resume"), over: byId("restart"),
+    replay: byId("exit-replay"), setup: byId("setup-form").elements.nickname}[next];
   if (focusTarget) focusTarget.focus({preventScroll: true});
 }
 function go(run = null) {
@@ -1376,6 +1478,9 @@ function go(run = null) {
   food = simulation.food;
   predators = simulation.predators;
   happy = 0;
+  deathTime = 0;
+  replayFrames.length = 0;
+  nextReplaySample = 0;
   accumulated = 0;
   lastTime = null;
   recordAtStart = best;
@@ -1415,30 +1520,63 @@ async function togglePause() {
     changeMode("running");
   }
 }
+function beginFinish() {
+  if (mode === "dying" || mode === "over") return;
+  if (lives > 0) {
+    finish();
+    return;
+  }
+  deathTime = 0;
+  changeMode("dying");
+  sound([[340,.08,.15],[250,.2,.18],[150,.33,.32]]);
+}
+
 function finish() {
+  const seconds = Math.floor(simulation.tick / KrknDive.tickRate);
   byId("final-score").textContent = score.toLocaleString();
-  byId("final-best").textContent = rankedRun ? "—" : best.toLocaleString();
+  byId("final-best").textContent = (rankedRun?.best ?? best).toLocaleString();
+  byId("final-time").textContent = Math.floor(seconds / 60) + ":" + String(seconds % 60).padStart(2, "0");
+  byId("final-collected").textContent = simulation.collected.toLocaleString();
+  const earned = achievements.filter(achievement => achievement.earned(simulation));
+  byId("achievement-names").textContent = earned.map(({id, name}) =>
+    name + (unlockedAchievements.has(id) ? "" : " (new)")
+  ).join(" · ") || "None this dive";
+  for (const {id} of earned) unlockedAchievements.add(id);
+  storage.write("achievements", [...unlockedAchievements].join(","));
   const caption = byId("over-caption");
   const newBest = !rankedRun && score > recordAtStart;
   caption.textContent = newBest ? "New best! One for the reef books." : lives ? "Dive complete!" : "The big fish got you!";
   caption.classList.toggle("new-best", newBest);
   announce.textContent = rankedRun ? "Dive over. Verifying score." : "Dive over. Final score " + score + ". Best score " + best + ".";
   changeMode("over");
+  byId("watch-replay").hidden = replayFrames.length < 2;
   byId("ranked-status").textContent = rankedRun ? "Verifying your dive…" : "";
   byId("leaderboard").hidden = true;
-  byId("edit-player").hidden = !rankedRun;
+  byId("ranked-again").hidden = !rankedRun || !rankedAvailable;
+  byId("ranked-again").disabled = Boolean(rankedRun);
   byId("share-score").disabled = Boolean(rankedRun);
   renderSea(seaTime);
   drawDive();
   finalDiveFrame = bitmap(ocean.width, ocean.height, ctx => ctx.drawImage(ocean, 0, 0));
   finalDivePosition = {x: player.x, y: player.y};
   if (rankedRun) void finishRanked(rankedRun);
-  sound([[340,.02,.15],[250,.14,.18],[150,.26,.32]]);
+  if (lives > 0) sound([[392,0,.14],[523,.12,.16],[784,.25,.27]]);
 }
 byId("start").addEventListener("click", () => go());
-byId("restart").addEventListener("click", () => rankedAvailable && rankedRun?.result ? showSetup() : go());
+byId("restart").addEventListener("click", () => go());
+byId("ranked-again").addEventListener("click", showSetup);
 byId("pause").addEventListener("click", togglePause);
 byId("resume").addEventListener("click", togglePause);
+byId("watch-replay").addEventListener("click", () => {
+  replayTime = 0;
+  changeMode("replay");
+});
+byId("exit-replay").addEventListener("click", closeReplay);
+
+function closeReplay() {
+  changeMode("over");
+  byId("watch-replay").focus({preventScroll: true});
+}
 
 const setupForm = byId("setup-form");
 const ENABLE_RANKED_PLAY = true;
@@ -1449,6 +1587,7 @@ function setRankedAvailable(available) {
   for (const id of ["ranked-start", "intro-board", "over-board"]) {
     byId(id).hidden = !available;
   }
+  byId("ranked-again").hidden = !available || !rankedRun;
 }
 
 async function checkRankedAvailability() {
@@ -1467,7 +1606,6 @@ function showSetup() {
 }
 
 byId("ranked-start").addEventListener("click", showSetup);
-byId("edit-player").addEventListener("click", () => go());
 byId("setup-back").addEventListener("click", () => {
   rankedRun = null;
   resize();
@@ -1551,11 +1689,11 @@ function acceptRanked(run, result) {
   if (result.status !== "verified" && result.status !== "held") return;
   run.result = result;
   run.pending.length = 0;
-  if (rankedRun === run && mode !== "over") {
+  if (rankedRun === run && (mode === "running" || mode === "paused")) {
     score = result.score;
     lives = result.lives;
     refreshHud();
-    finish();
+    beginFinish();
   }
 }
 
@@ -1666,35 +1804,35 @@ byId("board-prev").addEventListener("click", () => loadBoardPage(boardView?.page
 byId("board-next").addEventListener("click", () => loadBoardPage(boardView?.page?.nextPage));
 
 async function finishRanked(run) {
-  byId("restart").disabled = byId("edit-player").disabled = true;
+  const localScore = score;
   try {
     if (!run.failure) await sendRanked(run, true);
     const notice = byId("ranked-status");
     if (!run.result) {
-      saveLocalBest(score);
-      byId("final-best").textContent = best.toLocaleString();
-      byId("edit-player").hidden = true;
-      notice.textContent = (run.failure || "The server couldn’t verify this dive.") + " Unranked.";
+      saveLocalBest(localScore);
+      if (rankedRun === run) {
+        byId("final-best").textContent = best.toLocaleString();
+        notice.textContent = (run.failure || "The server couldn’t verify this dive.") + " Unranked.";
+      } else if (!rankedRun) refreshHud();
       return;
     }
+    if (rankedRun !== run) return;
     byId("final-score").textContent = run.result.score.toLocaleString();
     const resultText = run.result.status === "verified" ? "Score verified." : "Score held for review.";
     const verifiedBest = run.result.status === "verified" ? Math.max(run.best, run.result.score) : run.best;
     byId("final-best").textContent = verifiedBest.toLocaleString();
     try {
       const {entries, personal} = await rankedRequest("/leaderboard?run=" + run.id);
+      if (rankedRun !== run) return;
       byId("final-best").textContent = (personal?.score ?? verifiedBest).toLocaleString();
       notice.textContent = resultText + (personal ? " Your rank is #" + personal.rank + "." : "");
       renderLeaderboard(byId("leaders"), entries);
       byId("leaderboard").hidden = false;
     } catch {
-      notice.textContent = resultText + " Leaderboard unavailable.";
+      if (rankedRun === run) notice.textContent = resultText + " Leaderboard unavailable.";
     }
   } finally {
-    byId("restart").disabled = byId("edit-player").disabled = byId("share-score").disabled = false;
-    if (mode === "over" && (document.activeElement === document.body || document.activeElement === byId("ocean"))) {
-      byId("restart").focus({preventScroll: true});
-    }
+    if (rankedRun === run) byId("ranked-again").disabled = byId("share-score").disabled = false;
   }
 }
 
@@ -1831,7 +1969,9 @@ window.addEventListener("keydown", event => {
   if (shareDialog.open) return;
   const key = event.key.toLowerCase();
   if (key === "escape") {
-    if (mode === "public-board") {
+    if (mode === "replay") {
+      closeReplay();
+    } else if (mode === "public-board") {
       closeLeaderboard();
     } else if (machine.classList.contains("expanded")) {
       byId("exit-wide").click();
@@ -1840,7 +1980,7 @@ window.addEventListener("keydown", event => {
     }
     return;
   }
-  if (key === "enter" && !event.repeat && !event.target.closest?.("button, input") && !byId("restart").disabled) {
+  if (key === "enter" && !event.repeat && !event.target.closest?.("button, input")) {
     if (mode === "intro" || mode === "over") {
       event.preventDefault();
       if (mode === "intro") go();
@@ -1861,7 +2001,8 @@ document.addEventListener("visibilitychange", () => {
   if (document.hidden && mode === "running") togglePause();
 });
 ocean.addEventListener("pointerdown", event => {
-  if (mode !== "running" || drag || event.button !== 0) return;
+  if (mode !== "running" || drag || !event.isPrimary || event.button !== 0) return;
+  event.preventDefault();
   const bounds = ocean.getBoundingClientRect();
   ocean.focus({preventScroll: true});
   ocean.setPointerCapture(event.pointerId);
@@ -1870,7 +2011,8 @@ ocean.addEventListener("pointerdown", event => {
     ox: (event.clientX - bounds.left) * width / bounds.width,
     oy: (event.clientY - bounds.top) * height / bounds.height,
     startX: event.clientX, startY: event.clientY, dx: 0, dy: 0,
-    scale: height / bounds.height
+    scale: height / bounds.height,
+    radius: clamp((event.pointerType === "mouse" ? 24 : 32) * height / bounds.height, 12, 27)
   };
 });
 ocean.addEventListener("pointermove", event => {
@@ -1884,51 +2026,77 @@ for (const type of ["pointerup", "pointercancel", "lostpointercapture"]) {
   });
 }
 
-function burst(x, y, color, label) {
-  effects.push({x, y: y - 13, dx: 0, dy: -24, life: .82, max: .82, color, label});
+function floatLabel(x, y, color, label, kind, combo = false) {
+  const nearby = effects.filter(effect => effect.label && Math.abs(effect.x - x) < 68);
+  const origin = clamp(y, 54, height - 18);
+  let row = origin;
+  for (let step = 1; nearby.some(effect => Math.abs(effect.y - row) < 17); step++) {
+    const above = origin - 18 * step;
+    row = above >= 54 ? above : origin + 18 * (step - Math.floor((origin - 54) / 18));
+    if (row > height - 12) { row = origin; break; }
+  }
+  const life = combo ? 1.16 : .82;
+  effects.push({x, y: row, dx: 0, dy: -24, life, max: life, color, label, kind, combo});
+}
+
+function burst(x, y, color, label, kind) {
+  floatLabel(x, y - 13, color, label, kind);
   const count = reduceMotion ? 5 : 13;
   for (let i = 0; i < count; i++) {
     const angle = i * TAU / count;
     const force = 16 + Math.random() * 41;
-    effects.push({x, y, dx: Math.cos(angle) * force, dy: Math.sin(angle) * force - 9, life: .44, max: .44, color});
+    effects.push({x, y, dx: Math.cos(angle) * force, dy: Math.sin(angle) * force - 9,
+      life: .44, max: .44, color, spark: i % 3 === 0});
   }
 }
-function collect(item, points, startsFrenzy) {
+function collect(item, award) {
   const {color, name, message} = foodKinds[item.kind];
   happy = .48;
   if (name) {
-    burst(item.x, item.y, color, item.kind === "heart" ? "+1 life" : name);
-    announce.textContent = name + ". " + message;
+    const fullHealth = item.kind === "heart" && !award.healed;
+    burst(item.x, item.y, color, fullHealth ? "Full health" : award.healed ? "+1 life" : name, item.kind);
+    announce.textContent = name + ". " + (fullHealth ? "Already at full health." : message);
     sound([[560,0,.12],[840,.065,.14],[1160,.13,.24]]);
     return;
   }
   if (!rankedRun) saveLocalBest(simulation.score);
-  burst(item.x, item.y, color, "+" + points);
-  if (startsFrenzy) {
-    announce.textContent = "Feeding frenzy. Double points while the streak lasts.";
-    sound([[510,0,.12],[680,.06,.13],[910,.12,.14],[1360,.18,.25]]);
-  } else if (item.kind === "pearl") {
-    announce.textContent = "Pearl. " + points + " points.";
+  const {points, multiplier, tierUp} = award;
+  burst(item.x, item.y, color, "+" + points, item.kind);
+  if (tierUp) {
+    announce.textContent = multiplier + " times combo. Keep eating to extend the streak.";
+    floatLabel(player.x, player.y - 26, "#ffe182", "COMBO ×" + multiplier, undefined, true);
+    if (!reduceMotion) comboBadge.animate(
+      [{scale: 1}, {scale: 1.08, backgroundColor: "#765633"}, {scale: 1}], {duration: 310}
+    );
+  }
+  if (item.kind === "pearl") {
+    if (!tierUp) announce.textContent = "Pearl. " + points + " points.";
     sound([[620,0,.14],[810,.07,.14],[1090,.14,.22],[1420,.21,.26]]);
   } else {
-    const pitch = item.kind === "kelp" ? 590 : 485;
+    const pitch = (item.kind === "kelp" ? 590 : 485) * (1 + .12 * (multiplier - 1));
     sound([[pitch,0,.12],[pitch * 1.49,.06,.17]]);
   }
 }
 function hit() {
   flash = .28;
   burst(player.x, player.y, "#ff99ab", "OUCH!");
-  if (simulation.lives === 0) return;
-  announce.textContent = simulation.lives + (simulation.lives === 1 ? " life remaining." : " lives remaining.");
   sound([[225,0,.12,"square"],[123,.075,.21]]);
+  navigator.vibrate?.(simulation.lives ? 35 : [45, 40, 70]);
+  if (simulation.lives) {
+    announce.textContent = simulation.lives + (simulation.lives === 1 ? " life remaining." : " lives remaining.");
+  }
 }
 
 function readInput() {
   let x = Number(keys.has("d") || keys.has("arrowright")) - Number(keys.has("a") || keys.has("arrowleft"));
   let y = Number(keys.has("s") || keys.has("arrowdown")) - Number(keys.has("w") || keys.has("arrowup"));
   if (drag) {
-    x += drag.dx / 19;
-    y += drag.dy / 19;
+    const distance = Math.hypot(drag.dx, drag.dy);
+    const strength = clamp((distance / drag.radius - .08) / .92, 0, 1);
+    if (strength) {
+      x += drag.dx / distance * strength;
+      y += drag.dy / distance * strength;
+    }
   }
   const length = Math.max(1, Math.hypot(x, y));
   return [Math.round(x * KrknDive.inputScale / length), Math.round(y * KrknDive.inputScale / length)];
@@ -1955,6 +2123,11 @@ function advance(dt) {
   food = simulation.food;
   predators = simulation.predators;
   refreshDiveStatus();
+  updateEffects(dt);
+  if (simulation.over) beginFinish();
+}
+
+function updateEffects(dt) {
   happy = Math.max(0, happy - dt);
   flash = Math.max(0, flash - dt);
   for (let i = effects.length - 1; i >= 0; i--) {
@@ -1964,7 +2137,6 @@ function advance(dt) {
     effect.life -= dt;
     if (effect.life <= 0) effects.splice(i, 1);
   }
-  if (simulation.over) finish();
 }
 
 function paintedSprite(sprite, x, y, size, flip = false) {
@@ -2008,6 +2180,68 @@ function drawPreview(time) {
   paintedSprite(sprites.predator, width * .88 + Math.sin(time * .54) * 11, 155 + Math.sin(time) * 5, 60);
   pen.globalAlpha = 1;
 }
+
+function drawPlayer() {
+  const dying = lives === 0 && (mode === "dying" || mode === "over");
+  const death = dying ? clamp(deathTime / deathDuration, 0, 1) : 0;
+  const speed = Math.hypot(player.vx, player.vy);
+  const swimming = speed > 23;
+  const ink = KrknDive.powerRemaining(simulation, "ink");
+  const turbo = KrknDive.powerRemaining(simulation, "turbo");
+  const frost = KrknDive.powerRemaining(simulation, "frost");
+  const danger = !player.shield && !ink && predators.some(fish =>
+    Math.abs(player.x - fish.x) < 73 && Math.abs(player.y - fish.y) < 35
+  );
+  const injured = player.shield > 1.27;
+  let mood = "calm";
+  if (dying) mood = "death";
+  else if (injured) mood = "ouch";
+  else if (happy) mood = "happy";
+  else if (danger) mood = "scared";
+  else if (swimming) mood = "swim";
+  else if (elapsed % 3.55 > 3.40) mood = "blink";
+  const phase = dying ? deathTime : elapsed;
+  const rate = {death: 9, ouch: 15, happy: 13, scared: 16, swim: 10}[mood] ?? 5;
+  const frame = reduceMotion ? 0 : Math.floor(phase * rate) % 4;
+  const drift = (1 - Math.exp(-death * 4)) * .09;
+  const x = clamp(player.x + player.knockX * drift, 14, width - 14);
+  const y = player.y + (reduceMotion ? 0 : player.knockY * drift - death * 13 + Math.sin(elapsed * 5.5) * 2);
+
+  if (!dying) {
+    if (ink) {
+      pen.beginPath();
+      pen.arc(x, y, 24, 0, TAU);
+      pen.strokeStyle = "#d6baffb0";
+      pen.lineWidth = 1.5;
+      pen.stroke();
+    }
+    if (turbo) {
+      for (let i = 0; i < 3; i++) {
+        const offset = reduceMotion ? i * 6 : (elapsed * 65 + i * 6) % 18;
+        rect(pen, foodKinds.turbo.color, x - player.facing * (20 + offset), y - 4 + i * 5, 5, 1);
+      }
+    }
+    if (frost) {
+      for (let i = 0; i < 4; i++) {
+        const angle = (reduceMotion ? 0 : elapsed * 2.3) + i * TAU / 4;
+        twinkle(x + Math.cos(angle) * 26, y + Math.sin(angle) * 19, foodKinds.frost.color, 2);
+      }
+    }
+  }
+
+  pen.save();
+  pen.translate(x, y);
+  if (!reduceMotion) {
+    const squash = mood === "happy" ? 1 + Math.sin(elapsed * 29) * .11 : 1;
+    pen.rotate(dying ? death * .55 * -player.facing : clamp(player.vy / 350, -.23, .23));
+    pen.scale(squash, (2 - squash) * (1 - death * .22));
+  }
+  pen.globalAlpha = dying ? Math.max(0, 1 - death ** 2) : ink ? .67 :
+    player.shield > 0 ? reduceMotion ? .78 : .71 + Math.cos(elapsed * 17) * .24 : 1;
+  paintedSprite(moods[mood][frame], 0, 0, 39, player.facing < 0);
+  pen.restore();
+}
+
 function drawDive() {
   for (const item of food) drawFood(item, elapsed);
   const frost = KrknDive.powerRemaining(simulation, "frost");
@@ -2017,42 +2251,39 @@ function drawDive() {
     const pulse = Math.sin(simulation.predatorTime * 8 + fish.phase) * 2;
     paintedSprite(predatorSprite, fish.x, fish.y + pulse, Math.round(fish.size), fish.direction > 0);
   }
-  const blink = elapsed % 3.55 > 3.40;
-  const mood = player.shield > 1.27 || mode === "over" ? "ouch" : happy ? "happy" : blink ? "blink" : "calm";
-  const frame = Math.floor(elapsed * (Math.abs(player.vx) + Math.abs(player.vy) > 28 ? 11 : 6)) % 4;
-  if (mode !== "over") {
-    if (KrknDive.powerRemaining(simulation, "turbo") && Math.abs(player.vx) > 28) {
-      twinkle(player.x - player.facing * 21, player.y + 4, foodKinds.turbo.color, 2);
-    }
-    if (KrknDive.powerRemaining(simulation, "ink")) pen.globalAlpha = .42;
-    else if (player.shield > 0) pen.globalAlpha = Math.floor(player.shield * 13) % 2 ? .46 : .93;
-  }
-  paintedSprite(moods[mood][frame], player.x, player.y + Math.sin(elapsed * 5.5) * 2, 39, player.facing < 0);
-  pen.globalAlpha = 1;
+  drawPlayer();
   for (const effect of effects) {
     pen.globalAlpha = Math.min(1, effect.life / effect.max * 1.7);
     if (effect.label) {
-      pen.font = 'bold 11px monospace';
+      pen.font = effect.combo ? "bold 15px monospace" : "bold 11px monospace";
       const inset = pen.measureText(effect.label).width / 2 + 2;
       const x = clamp(effect.x, inset, width - inset);
       const y = Math.max(32, Math.round(effect.y));
+      if (effect.kind && !reduceMotion && effect.life > .52) {
+        const pop = Math.sin((effect.max - effect.life) / .30 * Math.PI);
+        pen.globalAlpha = pop * .8;
+        paintedSprite(sprites[effect.kind], x, y + 12, 13 + Math.round(pop * 10));
+        pen.globalAlpha = Math.min(1, effect.life / effect.max * 1.7);
+      }
       pen.textAlign = "center";
       pen.fillStyle = "#12233c";
       pen.fillText(effect.label, x + 1, y + 1);
       pen.fillStyle = effect.color;
       pen.fillText(effect.label, x, y);
+    } else if (effect.spark) {
+      twinkle(effect.x, effect.y, effect.color, effect.life > .25 ? 2 : 1);
     } else {
       rect(pen, effect.color, effect.x, effect.y, 2);
     }
   }
   pen.globalAlpha = 1;
   if (flash > 0 && !reduceMotion) {
-    rect(pen, "rgba(245,116,163," + flash * .45 + ")", 0, 0, width, height);
+    rect(pen, "rgba(245,116,163," + flash * .63 + ")", 0, 0, width, height);
   }
   if (drag) {
-    const length = Math.max(1, Math.hypot(drag.dx, drag.dy) / 16);
+    const length = Math.max(1, Math.hypot(drag.dx, drag.dy) / drag.radius);
     for (const [x, y, radius, color] of [
-      [drag.ox, drag.oy, 19, "#a7eeeb62"],
+      [drag.ox, drag.oy, drag.radius, "#a7eeeb62"],
       [drag.ox + drag.dx / length, drag.oy + drag.dy / length, 7, "#c1f4eab0"]
     ]) {
       pen.beginPath();
@@ -2063,14 +2294,59 @@ function drawDive() {
     }
   }
 }
+
+function recordReplay() {
+  const time = elapsed + deathTime;
+  if (time < nextReplaySample) return;
+  nextReplaySample = time + replayInterval;
+  const image = replayFrames.length === replayLimit ? replayFrames.shift() : document.createElement("canvas");
+  const scale = Math.min(1, 440 / width, 248 / height);
+  const w = Math.round(width * scale);
+  const h = Math.round(height * scale);
+  if (image.width !== w || image.height !== h) {
+    image.width = w;
+    image.height = h;
+  }
+  const context = image.getContext("2d");
+  context.imageSmoothingEnabled = false;
+  context.drawImage(ocean, 0, 0, w, h);
+  replayFrames.push(image);
+}
+
+function drawReplay() {
+  // Hold the final image briefly so the last hit stays visible before results return.
+  const index = Math.min(replayFrames.length - 1, Math.floor(replayTime / replayInterval));
+  const image = replayFrames[index];
+  const scale = Math.min(width / image.width, height / image.height);
+  const w = Math.round(image.width * scale);
+  const h = Math.round(image.height * scale);
+  rect(pen, "#0b2937", 0, 0, width, height);
+  pen.drawImage(image, Math.floor((width - w) / 2), Math.floor((height - h) / 2), w, h);
+}
+
 function frame(now) {
   const dt = lastTime === null ? 0 : Math.min(.05, (now - lastTime) / 1000);
   lastTime = now;
   if (mode !== "paused" && (!reduceMotion || mode === "running")) seaTime += dt;
   if (mode === "running") advance(dt);
+  else if (mode === "dying") {
+    deathTime += dt;
+    updateEffects(dt);
+    if (deathTime >= deathDuration) finish();
+  }
+  if (mode === "replay") {
+    replayTime += dt;
+    drawReplay();
+    if (replayTime >= replayFrames.length * replayInterval + .35) closeReplay();
+    requestAnimationFrame(frame);
+    return;
+  }
   renderSea(seaTime);
   if (mode === "intro" || mode === "setup" || (mode === "public-board" && boardView.mode === "intro")) drawPreview(seaTime);
-  else drawDive();
+  else {
+    drawDive();
+    if (mode === "running" || mode === "dying") recordReplay();
+  }
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
