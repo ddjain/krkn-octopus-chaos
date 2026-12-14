@@ -525,6 +525,38 @@ body:has(.machine.expanded) { overflow: hidden }
 .leaderboard li { display: flex; justify-content: space-between; gap: 8px; font: 13px/1.5 var(--mono) }
 .leaderboard li span:first-child { overflow-wrap: anywhere }
 #ranked-status:empty, #setup-error:empty, #board-status:empty { display: none }
+#rotate-tip {
+  width: min(336px, calc(100% - 32px));
+  max-height: calc(100% - 32px);
+  padding: 18px 16px 22px;
+  text-align: center;
+  overflow: auto;
+}
+#rotate-tip:not([open]) { display: none }
+#rotate-tip::backdrop { background: #020f17cf }
+#rotate-tip h2 { font-size: clamp(21px, 6vw, 26px) }
+#rotate-tip p { max-width: 25ch; line-height: 1.45 }
+#rotate-tip .primary { min-height: 44px }
+.turn-preview {
+  width: 102px;
+  height: 86px;
+  display: grid;
+  place-items: center;
+  margin-bottom: 14px;
+  border: 1px solid #376370;
+  background: repeating-linear-gradient(0deg, #103447 0 3px, #0e2e40 3px 6px);
+}
+.turn-preview canvas {
+  width: 42px;
+  height: 66px;
+  transform: rotate(-90deg);
+  animation: turn-phone 3.2s steps(5, end) infinite;
+}
+@keyframes turn-phone {
+  0%, 22%, 100% { transform: rotate(0) }
+  47%, 87% { transform: rotate(-90deg) }
+}
+@media (prefers-reduced-motion: reduce) { .turn-preview canvas { animation: none } }
 #score-share {
   width: min(540px, calc(100% - 24px));
   max-height: calc(100% - 24px);
@@ -672,6 +704,12 @@ body:has(.machine.expanded) { overflow: hidden }
           </section>
         </div>
       </div>
+      <dialog class="message" id="rotate-tip" aria-labelledby="rotate-title" aria-describedby="rotate-description">
+        <div class="turn-preview" aria-hidden="true"><canvas width="14" height="22" data-icon="phone"></canvas></div>
+        <h2 id="rotate-title">More room in landscape</h2>
+        <p id="rotate-description">Turn your phone sideways for a wider view of the reef.</p>
+        <button class="primary" id="play-portrait" type="button" autofocus>Play in portrait</button>
+      </dialog>
       <dialog class="message" id="score-share" aria-labelledby="share-title">
         <div class="share-heading">
           <h2 id="share-title">Share your score</h2>
@@ -1251,6 +1289,14 @@ sprites.frozenPredator = bitmap(58, 27, ctx => {
 });
 
 const iconPatterns = {
+  phone: [
+    "..##########..", ".############.", "##....##....##", "##..........##",
+    "##############", "##..........##", "##...##.....##", "##..####....##",
+    "##..........##", "##......##..##", "##.....##...##", "##..........##",
+    "##..##......##", "##.##.......##", "##..........##", "##.......#..##",
+    "##......##..##", "##..........##", "##############", "##...####...##",
+    ".############.", "..##########.."
+  ],
   play: ["............","...#........","...###......","...#####....","...#######..","...########.","...#######..","...#####....","...###......","...#........","............","............"],
   pause: ["............","............","..###..###..","..###..###..","..###..###..","..###..###..","..###..###..","..###..###..","..###..###..","..###..###..","............","............"],
   sound: ["............",".....#..#...","....##...#..",".#####.#..#.",".#####..#.#.",".#####..#.#.",".#####..#.#.",".#####.#..#.","....##...#..",".....#..#...","............","............"],
@@ -1842,7 +1888,30 @@ function finish() {
   if (rankedRun) void finishRanked(rankedRun);
   if (lives > 0) sound([[392,0,.14],[523,.12,.16],[784,.25,.27]]);
 }
-byId("start").addEventListener("click", () => go());
+const rotateTip = byId("rotate-tip");
+const portrait = matchMedia("(orientation: portrait)");
+const phoneScreen = matchMedia("(pointer: coarse) and (max-width: 950px)");
+let sawRotateTip = storage.read("rotate-tip") === "1";
+
+function startDive() {
+  if (sawRotateTip || !phoneScreen.matches || !portrait.matches) {
+    go();
+    return;
+  }
+  openAudio();
+  rotateTip.showModal();
+  sawRotateTip = true;
+  storage.write("rotate-tip", "1");
+}
+function startFromRotateTip() {
+  rotateTip.close();
+  go();
+}
+byId("start").addEventListener("click", startDive);
+byId("play-portrait").addEventListener("click", startFromRotateTip);
+portrait.addEventListener("change", event => {
+  if (!event.matches && rotateTip.open) startFromRotateTip();
+});
 byId("restart").addEventListener("click", () => go());
 byId("ranked-again").addEventListener("click", showSetup);
 byId("pause").addEventListener("click", togglePause);
@@ -2246,7 +2315,7 @@ byId("exit-wide").addEventListener("click", async () => {
 document.addEventListener("fullscreenchange", updateFullscreen);
 
 window.addEventListener("keydown", event => {
-  if (shareDialog.open) return;
+  if (shareDialog.open || rotateTip.open) return;
   const key = event.key.toLowerCase();
   if (key === "escape") {
     if (mode === "replay") {
@@ -2263,7 +2332,7 @@ window.addEventListener("keydown", event => {
   if (key === "enter" && !event.repeat && !event.target.closest?.("button, input")) {
     if (mode === "intro" || mode === "over") {
       event.preventDefault();
-      if (mode === "intro") go();
+      if (mode === "intro") startDive();
       else byId("restart").click();
     } else if (mode === "paused") {
       event.preventDefault();
