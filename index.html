@@ -469,6 +469,41 @@ body:has(.machine.expanded) { overflow: hidden }
   .results strong { font-size: 21px }
   #over .splash-mascot { display: none }
 }
+@media (pointer: coarse) and (max-width: 950px), (pointer: coarse) and (max-height: 550px) {
+  html:has(.machine.casual-dive), body:has(.machine.casual-dive) { overflow: hidden }
+  .app:has(.casual-dive) .topbar, .app:has(.casual-dive) .legend { visibility: hidden }
+  .machine.casual-dive {
+    position: fixed;
+    inset: 0;
+    z-index: 10;
+    width: 100%;
+    height: 100vh;
+    height: 100dvh;
+    border: 0;
+    padding: 0 env(safe-area-inset-right) 0 env(safe-area-inset-left);
+    box-shadow: none;
+    background: #134d5d;
+  }
+  .casual-dive::after, .casual-dive #best-readout { display: none }
+  .casual-dive .stage { height: 100% }
+  .casual-dive .hud {
+    top: calc(env(safe-area-inset-top) + 8px);
+    left: 8px;
+    right: 8px;
+  }
+  .casual-dive .readouts, .casual-dive .hud-right { gap: 4px }
+  .casual-dive .readout, .casual-dive .life-readout { min-width: 0; padding: 6px }
+  .casual-dive .number { font-size: 17px }
+  .casual-dive .hearts { gap: 2px; height: 16px }
+  .casual-dive .hearts canvas { width: 16px; height: 15px }
+  .casual-dive #pause, .casual-dive #exit-wide { width: 44px; min-height: 44px }
+  .casual-dive .dive-status { bottom: calc(env(safe-area-inset-bottom) + 8px) }
+  .casual-dive #paused {
+    padding-top: calc(env(safe-area-inset-top) + 60px);
+    padding-bottom: calc(env(safe-area-inset-bottom) + 12px);
+  }
+  .casual-dive #resume { min-height: 44px }
+}
 @media (prefers-reduced-motion: reduce) { .splash-mascot { animation: none } }
 #ocean.ranked { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%) }
 #intro, #setup, #over, #public-board { overflow: auto; align-items: safe center }
@@ -1663,8 +1698,8 @@ function resize() {
   ocean.style.width = rankedRun ? KrknDive.width * scale + "px" : "";
   ocean.style.height = rankedRun ? height * scale + "px" : "";
   const nextWidth = rankedRun ? KrknDive.width : Math.max(110, Math.round(bounds.width / Math.max(bounds.height, 1) * height));
-  if (nextWidth === width && backdrop) return;
   if (drag) releaseControls();
+  if (nextWidth === width && backdrop) return;
   if (simulation && !simulation.ranked && !rankedRun) {
     const ratio = nextWidth / width;
     player.x = clamp(player.x * ratio, 15, nextWidth - 15);
@@ -1693,7 +1728,9 @@ function releaseControls() {
 }
 function changeMode(next) {
   mode = next;
-  machine.classList.toggle("is-playing", next === "running" || next === "dying");
+  const playing = next === "running" || next === "dying";
+  machine.classList.toggle("is-playing", playing);
+  machine.classList.toggle("casual-dive", !rankedRun && (playing || next === "paused"));
   byId("replay-bar").hidden = next !== "replay";
   byId("dive-status").hidden = next !== "running";
   if (next !== "running") {
@@ -1714,6 +1751,7 @@ function go(run = null) {
   openAudio();
   releaseControls();
   rankedRun = run;
+  changeMode("running");
   resize();
   simulation = KrknDive.create(run?.seed ?? Math.floor(Math.random() * 4294967296), width);
   simulation.ranked = Boolean(run);
@@ -1735,7 +1773,6 @@ function go(run = null) {
   refreshHud();
   refreshDiveStatus();
   announce.textContent = "Dive started. Three lives.";
-  changeMode("running");
   sound([[390,0,.13],[520,.075,.15],[780,.15,.23]]);
 }
 async function togglePause() {
@@ -2251,6 +2288,7 @@ ocean.addEventListener("pointerdown", event => {
   ocean.setPointerCapture(event.pointerId);
   drag = {
     id: event.pointerId,
+    touch: event.pointerType === "touch",
     ox: (event.clientX - bounds.left) * width / bounds.width,
     oy: (event.clientY - bounds.top) * height / bounds.height,
     startX: event.clientX, startY: event.clientY, dx: 0, dy: 0,
@@ -2629,12 +2667,30 @@ function drawDive() {
   }
   if (drag) {
     const length = Math.max(1, Math.hypot(drag.dx, drag.dy) / drag.radius);
+    const knobX = drag.ox + drag.dx / length;
+    const knobY = drag.oy + drag.dy / length;
+    if (drag.touch) {
+      pen.beginPath();
+      pen.moveTo(drag.ox, drag.oy);
+      pen.lineTo(knobX, knobY);
+      pen.strokeStyle = "#071f2de8";
+      pen.lineWidth = 4;
+      pen.stroke();
+      pen.strokeStyle = "#c1f4eab0";
+      pen.lineWidth = 2;
+      pen.stroke();
+    }
     for (const [x, y, radius, color] of [
-      [drag.ox, drag.oy, drag.radius, "#a7eeeb62"],
-      [drag.ox + drag.dx / length, drag.oy + drag.dy / length, 7, "#c1f4eab0"]
+      [drag.ox, drag.oy, drag.radius, drag.touch ? "#a7eeeb9c" : "#a7eeeb62"],
+      [knobX, knobY, drag.touch ? 9 : 7, "#c1f4eab0"]
     ]) {
       pen.beginPath();
       pen.arc(Math.round(x), Math.round(y), radius, 0, TAU);
+      if (drag.touch) {
+        pen.strokeStyle = "#071f2de8";
+        pen.lineWidth = 3.5;
+        pen.stroke();
+      }
       pen.strokeStyle = color;
       pen.lineWidth = 1.5;
       pen.stroke();
